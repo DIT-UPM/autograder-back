@@ -82,7 +82,7 @@ It reads the assignments declared in Classroom 50 and:
 An assignment can also be added or changed by hand:
 
 ```
-PUT /assignments/{classroom}/{assignment}       {"template": "PROG-GITT-UPM/prog-lab-2"}
+PUT /assignments/{classroom}/{assignment}       {"template": "my-org/my-assignment"}
 ```
 
 `classroom` and `assignment` are the Classroom 50 slugs. Before saving, the service checks that the

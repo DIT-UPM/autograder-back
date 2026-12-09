@@ -1,35 +1,21 @@
-# Contributing to auto-grader
+# Contributing to autograder-back
 
-This repository is for teachers only. Everything in it is in English.
+The rules for working on this repository, for people and coding agents alike, are in
+[`AGENTS.md`](AGENTS.md). This file adds the details of the current code. Everything in this
+repository is in English and public: never add real course tests, solutions or secrets.
 
-The course has three kinds of repositories, and they have to stay consistent with each other:
+This repository is one of four that have to stay consistent with each other:
 
-| Repository | Audience | What it is |
-|---|---|---|
-| `auto-grader` | Teachers | The grader that runs on our servers (this repository). Private. |
-| `template-graded-exercise` | Teachers | The starting point for every new assignment. |
-| `prog-lab-N`, `prog-pN`… | Students | One per assignment, created from the template and used as the Classroom 50 template. |
-
-## Language
-
-The rule is the same in all three kinds of repository: **Spanish for the assignment statement
-that students read; English for everything else.**
-
-| Spanish (assignment statement) | English (everything else) |
+| Repository | What it is |
 |---|---|
-| The student `README.md` of an assignment | All code, identifiers, comments and docstrings |
-| The header comment of each exercise file | All teacher documentation (`README.md` and `CONTRIBUTING.md` here; `.grader/TEACHERS.md` in assignments) |
-| Test `name`s in `tests.json` (they quote the sheet: «Ejercicio 1 — … · ejemplo 1») | Messages printed by the grader and by `check.py`, and the Release text |
-| `.grader/README.md` (the note telling students not to touch the folder) | Configuration files and their comments |
-| The VS Code task label («Comprobar mis ejercicios») | Commit messages, issues and pull requests |
+| `autograder-back` | The API service, the student-side engine and the sandbox image (this repository). |
+| `autograder-front` | The web application. |
+| `Autograder` | The deployment stack and the documentation. |
+| `autograder-template-graded-exercise-python` | The example assignment, and the template every new assignment starts from. |
 
-Two consequences that are easy to miss:
-
-- **Exercise file names are part of the statement.** They must match exactly what the sheet
-  tells students to create (the `ficheros:` list in the sheet's front matter, which the test
-  generator also uses for the `run` commands). If you rename one, rename it in the sheet too.
-- **Data identifiers stay as they are.** Classroom 50 slugs and organization names
-  (`grupo-test`, `lab-2`) are data, not prose: do not translate them.
+Assignments written by teachers may use any language for what students read (statement, exercise
+headers, test names). Classroom 50 slugs and organization names are data, not prose: do not
+translate them.
 
 ## The engine is shared
 
@@ -44,7 +30,7 @@ students run exactly the same code with `check.py`. It must be byte-for-byte ide
 
   ```bash
   cp code/src/modules/engine.py ../template-graded-exercise/.grader/engine.py
-  cp code/src/modules/engine.py ../prog-lab-2/.grader/engine.py
+  cp code/src/modules/engine.py ../<assignment>/.grader/engine.py
   ```
 
 - Do not rename its public names (`load_tests`, `evaluate`, `local_runner`, `explain_difference`,
