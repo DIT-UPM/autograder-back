@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 from .default_router import default_router
 from .assignments_router import assignments_router
 from .grading_router import grading_router

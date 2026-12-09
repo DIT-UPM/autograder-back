@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """API authentication: a static bearer token (GRADER_API_TOKEN).
 
 In the API docs (/docs), press **Authorize** and paste the token once to try every endpoint.

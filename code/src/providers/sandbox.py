@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Where the student's code runs.
 
 * `DockerSandbox` (the production one): one container per submission, created from the sandbox

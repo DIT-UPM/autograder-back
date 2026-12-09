@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """What the database adds: hidden tests, and resuming where the service stopped."""
 import json
 

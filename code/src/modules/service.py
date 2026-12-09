@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """What runs in the background while the API waits for requests.
 
 * **Workers** take queued jobs from the database and grade them, each in its own container.

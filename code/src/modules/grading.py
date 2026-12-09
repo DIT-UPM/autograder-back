@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """One grading run from start to finish: submission → prepared folder → tests in the container →
 Release for the student → score pending to be saved in Classroom 50."""
 from __future__ import annotations

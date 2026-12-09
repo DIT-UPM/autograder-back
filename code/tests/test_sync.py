@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Syncing the service's assignments with the ones declared in Classroom 50."""
 import json
 

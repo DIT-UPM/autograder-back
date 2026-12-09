@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """A fake GitHub with the calls the grader uses, for testing without network.
 
 It keeps repositories in memory ({name: {"commits": [{sha, date, files: {path: bytes}}], ...}})

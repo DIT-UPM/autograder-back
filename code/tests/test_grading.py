@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """The full cycle against a fake GitHub: list submissions, grade, publish the Release and save the
 score in scores.json as the Classroom 50 web would."""
 import json

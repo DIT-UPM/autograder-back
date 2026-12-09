@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Shared fixtures: a fake GitHub with the example assignment and a clean PostgreSQL database.
 
 The tests need a PostgreSQL server: set TEST_DATABASE_URL (the database is wiped on every test).

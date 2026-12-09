@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """What gets graded: finding the repositories of an assignment, choosing the commit and preparing
 the folder.
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """The smoke-test assignment (template-graded-exercise) graded as the service grades it: the
 template's .grader/ and protected files replace the student's, then every test type runs."""
 import shutil

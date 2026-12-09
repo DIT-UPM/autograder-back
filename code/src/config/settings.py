@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Service settings, read from environment variables (see `.env.example` at the repository root).
 
 Only infrastructure lives here. Which assignments are graded, their hidden tests and whether pushes

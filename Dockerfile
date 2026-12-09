@@ -1,10 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # The grader service: FastAPI app + background workers.
 #   docker compose build      (builds this image and the sandbox image)
 FROM docker:27-cli AS docker-cli
 
 FROM python:3.12-slim
 
-LABEL org.opencontainers.image.source=https://github.com/PROG-GITT-UPM/auto-grader
+LABEL org.opencontainers.image.source=https://github.com/DIT-UPM/autograder-back
 
 # Only the docker CLI: the daemon is the host's, reached through the socket proxy (DOCKER_HOST).
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
