@@ -18,9 +18,6 @@ student ── push ──▶ student repo (no workflows: spends no minutes)
            └─▶ score in classroom50/<classroom>/scores.json (what Classroom 50 sees)
 ```
 
-> **Keep this repository private.** `code/tests/fixtures/lab_02/solution/` holds the reference
-> solutions of lab 2.
-
 Conventions for working on this repository (language, layout, the shared engine, tests) are in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -267,11 +264,11 @@ pip install -r requirements-dev.txt
 cd code && TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest
 ```
 
-The tests reproduce the pilot of 13 October on the lab 2 template:
+The tests grade the example assignment (`code/tests/fixtures/template_graded_exercise/`):
 
 | Submission | Score |
 |---|---|
-| Untouched template | 0/9 |
-| Exercise 1 solved | 3/9 |
-| Exercise 1 with an extra space | 0/9 |
-| Everything solved | 9/9 |
+| Untouched template | 0/7 |
+| Exercise 1 solved | 2/7 |
+| Exercise 2 with an extra space | 0/7 |
+| Everything solved | 7/7 |

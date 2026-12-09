@@ -1,4 +1,4 @@
-"""Shared fixtures: a fake GitHub with the lab 2 setup and a clean PostgreSQL database.
+"""Shared fixtures: a fake GitHub with the example assignment and a clean PostgreSQL database.
 
 The tests need a PostgreSQL server: set TEST_DATABASE_URL (the database is wiped on every test).
 With Docker: docker run -d --name grader-test-db -p 5433:5432 -e POSTGRES_PASSWORD=test postgres:16
@@ -18,7 +18,7 @@ from src.providers.database import Database
 from fake_github import FakeGitHub
 
 ORG = "PROG-GITT-UPM"
-FIXTURES = Path(__file__).parent / "fixtures" / "lab_02"
+FIXTURES = Path(__file__).parent / "fixtures" / "template_graded_exercise"
 TEMPLATE = FIXTURES / "template"
 SOLUTION = FIXTURES / "solution"
 API_TOKEN = "test-api-token"
@@ -51,7 +51,7 @@ def fake_github():
             {"slug": "lab-2", "name": "Lab 2", "mode": "individual",
              "template": {"owner": ORG, "repo": "prog-lab-2", "branch": "main"},
              "autograder": "default", "no_autograder": True,
-             "grading": {"mode": "manual", "max_points": 9}, "due": "2026-11-05T22:00:00Z"},
+             "grading": {"mode": "manual", "max_points": 7}, "due": "2026-11-05T22:00:00Z"},
             {"slug": "lab-2-b", "name": "Another", "mode": "individual",
              "autograder": "default"},
         ]}))

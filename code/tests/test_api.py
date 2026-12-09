@@ -70,8 +70,8 @@ def test_grade_on_request_and_save_scores(client, fake_github):
         return jobs and all(j["status"] in ("done", "error") for j in jobs)
     assert wait_for(client, done)
     jobs = {j["user"]: j for j in client.get("/jobs", headers=AUTH).json()}
-    assert jobs["ana"]["points"] == 9 and jobs["luis"]["points"] == 0
-    assert jobs["ana"]["release_url"] and len(jobs["ana"]["tests"]) == 9
+    assert jobs["ana"]["points"] == 7 and jobs["luis"]["points"] == 0
+    assert jobs["ana"]["release_url"] and len(jobs["ana"]["tests"]) == 5
     one = client.get(f"/jobs/{jobs['ana']['id']}", headers=AUTH).json()
     assert one["outcome"] == "graded"
 
@@ -104,13 +104,13 @@ def test_watch_can_be_turned_on_and_off(client, fake_github):
 
 def test_hidden_tests_api(client):
     add_lab_2(client)
-    hidden = [{"name": "hidden case", "type": "io", "run": "python exercise_02_dni.py",
-               "input": "0\n", "expected": "SECRET", "points": 1}]
+    hidden = [{"name": "hidden case", "type": "io", "run": "python exercise_01_greeting.py",
+               "input": "Eva\n", "expected": "SECRET", "points": 1}]
     r = client.put("/assignments/grupo-test/lab-2/hidden-tests", headers=AUTH,
                    json={"tests": hidden})
     assert r.status_code == 200 and r.json()["points"] == 1
     assert client.get("/assignments/grupo-test/lab-2", headers=AUTH).json()["hidden_tests"] == 1
-    clash = [{**hidden[0], "name": "Ejercicio 2 — Letra del DNI · ejemplo 1"}]
+    clash = [{**hidden[0], "name": "Ejercicio 1 — Saludo · ejemplo 1"}]
     r = client.put("/assignments/grupo-test/lab-2/hidden-tests", headers=AUTH,
                    json={"tests": clash})
     assert r.status_code == 422                      # name already used by a visible test
