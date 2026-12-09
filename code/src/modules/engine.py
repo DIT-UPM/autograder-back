@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Departamento de Ingeniería de Sistemas Telemáticos (DIT),
+#                    Universidad Politécnica de Madrid
 """Test engine: runs the tests of an assignment and scores them.
 
 This file is self-contained (standard library only, Python 3.9+) because it is used in two places:

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Departamento de Ingeniería de Sistemas Telemáticos (DIT),
+#                    Universidad Politécnica de Madrid
 """Check your exercises against the examples in the assignment sheet before submitting.
 
     python check.py        all tests

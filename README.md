@@ -272,3 +272,9 @@ The tests grade the example assignment (`code/tests/fixtures/template_graded_exe
 | Exercise 1 solved | 2/7 |
 | Exercise 2 with an extra space | 0/7 |
 | Everything solved | 7/7 |
+
+## License
+
+[GNU AGPL-3.0-or-later](LICENSE), except the student-side files copied into every assignment
+(`engine.py` and `check.py`), which are [MIT](LICENSES/MIT.txt) so that student work built from a
+template is not bound by the AGPL. See [`NOTICE`](NOTICE).
