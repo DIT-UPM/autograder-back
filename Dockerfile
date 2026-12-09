@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # The grader service: FastAPI app + background workers.
-#   docker compose build      (builds this image and the sandbox image)
+#   docker build -t autograder-back .
 FROM docker:27-cli AS docker-cli
 
 FROM python:3.12-slim

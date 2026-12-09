@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Image in which student code runs. Built by `docker compose build` (service `sandbox`).
+# Image in which student code runs: docker build -t grader-sandbox:3.12 sandbox  (SANDBOX_IMAGE)
 # It only contains Python and pytest. Containers from it run without network, so everything the
 # assignments need (libraries, data) has to be here or in the assignment repository.
 FROM python:3.12-slim
