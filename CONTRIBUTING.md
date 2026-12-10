@@ -118,6 +118,27 @@ removes the mark.
   Its `.grader/engine.py` and `check.py` must stay identical to the ones in
   `src/autograder/student/` (a unit test checks it).
 
+## CI and releases
+
+`.github/workflows/ci.yml` runs on every pull request and on `main`: ruff, mypy, import-linter,
+the whole test suite with a PostgreSQL service, the sandbox image, and the Classroom 50 schemas
+(checked out at the commit the score format was checked against), and the build of both images.
+A test that skips in CI fails the run: every test has what it needs there.
+
+To release, bump `version` in `pyproject.toml` in a pull request, merge it, and push a tag
+`v<version>` on `main` (only with the maintainer's approval: it publishes). `publish.yml` then:
+
+1. runs the CI suite again on the tagged commit, and checks the tag matches `pyproject.toml`;
+2. pushes `ghcr.io/dit-upm/autograder-back` and `ghcr.io/dit-upm/autograder-sandbox-python`, for
+   `linux/amd64` and `linux/arm64`, tagged `<version>` and `<major>.<minor>`, plus `latest` when
+   the tag is on `main` and is not a pre-release (`v1.2.0-rc.1`, which only gets `<version>`);
+3. creates the GitHub Release with `engine.py`, `check.py` and their `SHA256SUMS`: the files
+   templates copy into `.grader/`.
+
+Actions are pinned by commit SHA and base images by digest; Dependabot proposes the updates (pip,
+Docker and GitHub Actions, weekly, after a 7-day cooldown). Every workflow starts with
+`permissions: {}` and each job asks only for what it needs.
+
 ## Commits
 
 English, in the conventional style already used in the history (`feat: …`, `fix: …`, `docs: …`).
