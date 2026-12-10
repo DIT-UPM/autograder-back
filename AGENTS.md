@@ -93,7 +93,10 @@ risks: `docs/security.md` in `Autograder`.
   `TestResult`, ...) cannot change: students already have copies that are never updated.
 - `engine.py` must be byte-for-byte identical in every copy (the example assignment fixture
   included; a unit test checks it). After changing it, bump `ENGINE_VERSION`.
-- Linters never rewrite them: they are excluded from ruff's fixes and from mypy.
+- They pass ruff (with a Python 3.9 target) and strict mypy like everything else. Change them
+  here first, then copy them to the example assignment fixture.
+- `engine.py` is also the harness inside the sandbox (`python -I -X utf8 .grader/engine.py
+  pytest|call`); the grader always puts its own copy there, over the template's.
 - They are MIT-licensed (`SPDX-License-Identifier: MIT`). Never move AGPL code into them.
 
 ## Licensing

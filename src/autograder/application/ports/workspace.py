@@ -21,7 +21,8 @@ class Workspace(ABC):
         """Changes whenever anything in the template's grader folder changes."""
 
     @abstractmethod
-    def prepare(self, submission: Submission, template: Template,
-                grader_dir: str) -> AbstractContextManager[PreparedSubmission]:
+    def prepare(self, submission: Submission, template: Template, grader_dir: str,
+                grader_files: dict[str, bytes]) -> AbstractContextManager[PreparedSubmission]:
         """The student's code with the template's grader folder and protected files put back
-        (they always come from the template). Removed when the context ends."""
+        (they always come from the template), and `grader_files` written into the grader folder.
+        Removed when the context ends."""

@@ -108,14 +108,16 @@ class LocalWorkspace(Workspace):
         return folder_fingerprint(template.dir / grader_dir)
 
     @contextmanager
-    def prepare(self, submission: Submission, template: Template,
-                grader_dir: str) -> Iterator[PreparedSubmission]:
+    def prepare(self, submission: Submission, template: Template, grader_dir: str,
+                grader_files: dict[str, bytes]) -> Iterator[PreparedSubmission]:
         folder = (self.work_dir / "submissions"
                   / f"{submission.repo}-{submission.sha7}-{uuid.uuid4().hex[:6]}")
         try:
             self.code_host.download(f"{submission.commit.owner}/{submission.repo}",
                                     submission.sha, folder)
             restored = prepare_folder(folder, template, grader_dir)
+            for name, data in grader_files.items():
+                (folder / grader_dir / name).write_bytes(data)
             yield PreparedSubmission(folder=folder, restored=restored)
         finally:
             shutil.rmtree(folder, ignore_errors=True)

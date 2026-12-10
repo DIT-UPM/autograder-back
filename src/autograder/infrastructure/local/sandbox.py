@@ -3,7 +3,6 @@
 development and the grader's tests: it refuses to run unless `insecure` is set."""
 from __future__ import annotations
 
-import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -21,12 +20,7 @@ class LocalSession(SandboxSession):
 
     def run(self, command: str, stdin: str | None, timeout: int) -> Execution:
         ex = self._runner(command, stdin, timeout)
-        return Execution(ex.code, ex.output, ex.error, ex.timed_out)
-
-    def copy_out(self, relative: str, dest: Path) -> None:
-        source = self.directory / relative
-        if source.resolve() != dest.resolve() and source.is_file():
-            shutil.copy2(source, dest)
+        return Execution(ex.code, ex.output, ex.error, ex.timed_out, ex.too_much_output)
 
 
 class LocalSandbox(Sandbox):

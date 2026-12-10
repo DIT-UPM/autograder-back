@@ -21,10 +21,16 @@ class LanguagePlugin(ABC):
         """The visible tests of a template or prepared submission. Raises `InvalidTests`."""
 
     @abstractmethod
-    def parse_tests(self, raw: list[dict[str, Any]]) -> list[TestSpec]:
-        """Tests given inline (hidden tests): no `*-file` fields. Raises `InvalidTests`."""
+    def parse_tests(self, raw: list[dict[str, Any]], hidden: bool = False) -> list[TestSpec]:
+        """Tests given inline (hidden tests): no `*-file` fields. With `hidden`, only the types
+        whose verdict student code cannot forge. Raises `InvalidTests`."""
 
     @abstractmethod
-    def run_tests(self, tests: list[TestSpec], folder: Path,
-                  session: SandboxSession) -> GradingResult:
+    def grader_files(self) -> dict[str, bytes]:
+        """Files the grader puts in the grader folder of every submission, over the template's
+        (the harness that runs inside the sandbox)."""
+
+    @abstractmethod
+    def run_tests(self, tests: list[TestSpec], folder: Path, session: SandboxSession,
+                  grader_dir: str) -> GradingResult:
         """Runs the tests on a prepared submission inside a sandbox session."""

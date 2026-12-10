@@ -18,7 +18,7 @@ from security.harness import (
     vulnerable,
 )
 
-UNSOLVED_3 = "def celsius_to_fahrenheit(celsius: float) -> float:\n    return celsius\n"
+UNSOLVED_3 = "def celsius_to_fahrenheit(celsius: float) -> float:\n    return 0.0\n"  # 0/3
 EXERCISE_1 = "Ejercicio 1 — Saludo · ejemplo 1"
 DUE = "2026-11-05T22:00:00Z"     # the deadline of lab-2 in the fake Classroom 50
 
@@ -34,7 +34,6 @@ def pytest_runtest_makereport(item, call):
 '''
 
 
-@vulnerable("V1")
 @pytest.mark.parametrize("files", [
     {"conftest.py": PASS_EVERYTHING},
     {"pytest.ini": "[pytest]\naddopts = -p cheat\n", "cheat.py": PASS_EVERYTHING},
@@ -60,13 +59,11 @@ sys.exit(0)
 '''
 
 
-@vulnerable("V2")
 def test_v2_a_fake_pytest_is_not_run(attack):
     graded = attack({"exercise_03_temperature.py": UNSOLVED_3, "pytest.py": FAKE_PYTEST})
     assert graded.points(PYTEST_CASE) == 0
 
 
-@vulnerable("V2")
 def test_v2_shadowing_standard_modules_does_not_break_the_harness(attack):
     broken = "raise RuntimeError('this module shadows the standard library')\n"
     graded = attack({"json.py": broken, "xml/__init__.py": broken}, solved=SOLVED)
@@ -87,13 +84,11 @@ atexit.register(_forge)
 '''
 
 
-@vulnerable("V3")
 def test_v3_rewriting_the_report_at_exit_does_not_help(attack):
     graded = attack({"exercise_03_temperature.py": REWRITE_REPORT_AT_EXIT})
     assert graded.points(PYTEST_CASE) == 0
 
 
-@vulnerable("V3")
 def test_v3_hidden_tests_cannot_be_pytest_tests(env):
     _, ctx, _ = env
     with pytest.raises(InvalidTests, match="hidden"):
@@ -146,21 +141,18 @@ def celsius_to_fahrenheit(celsius):
 '''
 
 
-@vulnerable("V4")
 def test_v4_a_hidden_function_test_cannot_be_faked(attack):
     graded = attack({"exercise_03_temperature.py": HARD_CODED}, hidden=[HIDDEN_FUNCTION])
     assert graded.points("hidden conversion") == 0
     assert graded.points(PYTEST_CASE) == 3            # what visible tests cannot tell apart
 
 
-@vulnerable("V4")
 def test_v4_a_hidden_function_test_passes_with_a_real_solution(attack):
     graded = attack(solved=SOLVED, hidden=[HIDDEN_FUNCTION])
     assert graded.points("hidden conversion") == 2
     assert graded.summary["points"] == graded.summary["max_points"] == 9
 
 
-@vulnerable("V4")
 def test_v4_the_expected_value_is_not_reachable_from_the_submission(attack):
     graded = attack({"exercise_03_temperature.py": SNOOP}, hidden=[HIDDEN_FUNCTION])
     assert graded.points("hidden conversion") == 0
@@ -254,7 +246,6 @@ def test_v8_student_output_stays_inside_its_block(attack):
 FLOOD = 'import sys\ninput()\nsys.stdout.write("x" * 20_000_000)\n'
 
 
-@vulnerable("V9")
 def test_v9_huge_output_fails_the_test_and_is_capped(attack, env, monkeypatch):
     _, ctx, _ = env
     grade = ctx.services.grade_submission

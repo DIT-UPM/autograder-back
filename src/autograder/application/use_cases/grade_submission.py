@@ -53,7 +53,9 @@ class GradeSubmission:
         self.version = version
 
     def hidden_tests(self, assignment: Assignment) -> list[TestSpec]:
-        return self.plugin.parse_tests(assignment.hidden_tests) if assignment.hidden_tests else []
+        if not assignment.hidden_tests:
+            return []
+        return self.plugin.parse_tests(assignment.hidden_tests, hidden=True)
 
     def execute(self, assignment: Assignment, user: str, until: str | None = None,
                 force: bool = False, publish_result: bool = True) -> dict[str, Any]:
@@ -84,7 +86,8 @@ class GradeSubmission:
                 return {**summary, "status": "already graded", "release": previous}
 
         hidden = self.hidden_tests(assignment)
-        with self.workspace.prepare(submission, template, assignment.grader_dir) as prepared:
+        with self.workspace.prepare(submission, template, assignment.grader_dir,
+                                    self.plugin.grader_files()) as prepared:
             tests = self.plugin.load_tests(prepared.folder, assignment.grader_dir,
                                            template.settings)
             repeated = sorted({t.name for t in tests} & {t.name for t in hidden})
@@ -94,7 +97,8 @@ class GradeSubmission:
             tests += hidden
             log.info("grading %s@%s (%d tests)", submission.repo, submission.sha7, len(tests))
             with self.sandbox.open(prepared.folder) as session:
-                result = self.plugin.run_tests(tests, prepared.folder, session)
+                result = self.plugin.run_tests(tests, prepared.folder, session,
+                                               assignment.grader_dir)
             restored = prepared.restored
 
         hidden_names = frozenset(t.name for t in hidden)

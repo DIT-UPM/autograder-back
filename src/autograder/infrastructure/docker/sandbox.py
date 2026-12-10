@@ -87,10 +87,6 @@ class DockerSession(SandboxSession):
             self._docker("rm", "--force", "--volumes", self.name, text=True)
             self._created = False
 
-    def copy_out(self, relative: str, dest: Path) -> None:
-        dest.unlink(missing_ok=True)
-        self._docker("cp", f"{self.name}:{SANDBOX_DIR}/{relative}", str(dest), text=True)
-
     def run(self, command: str, stdin: str | None, timeout: int) -> Execution:
         # `timeout` inside the container kills the student's process; the outer timeout is the
         # safety net in case docker hangs.

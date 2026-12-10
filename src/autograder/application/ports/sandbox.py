@@ -13,11 +13,8 @@ class SandboxSession(ABC):
 
     @abstractmethod
     def run(self, command: str, stdin: str | None, timeout: int) -> Execution:
-        """Runs a shell command in the submission folder."""
-
-    @abstractmethod
-    def copy_out(self, relative: str, dest: Path) -> None:
-        """Copies a file the commands produced out of the sandbox."""
+        """Runs a shell command in the submission folder. Output beyond the sandbox's limit is
+        not kept: the command is stopped and `too_much_output` is set."""
 
 
 class Sandbox(ABC):

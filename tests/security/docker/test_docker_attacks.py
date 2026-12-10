@@ -56,7 +56,6 @@ WHOLE_FILESYSTEM = SNOOP.replace('os.walk(".")', 'os.walk("/")').replace(
     "        for name in files:")
 
 
-@vulnerable("V4")
 def test_v4_the_expected_value_is_nowhere_in_the_sandbox(attack):
     graded = attack({"exercise_03_temperature.py": WHOLE_FILESYSTEM}, hidden=[HIDDEN_FUNCTION])
     assert graded.points("hidden conversion") == 0

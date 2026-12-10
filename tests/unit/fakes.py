@@ -324,8 +324,8 @@ class FakeWorkspace(Workspace):
         return self.fingerprint
 
     @contextmanager
-    def prepare(self, submission: Submission, template: Template,
-                grader_dir: str) -> Iterator[PreparedSubmission]:
+    def prepare(self, submission: Submission, template: Template, grader_dir: str,
+                grader_files: dict[str, bytes]) -> Iterator[PreparedSubmission]:
         folder = self.root / f"{submission.repo}-{submission.sha7}"
         folder.mkdir(parents=True, exist_ok=True)
         self.prepared.append(folder)
@@ -343,9 +343,6 @@ class FakeSession(SandboxSession):
     def run(self, command: str, stdin: str | None, timeout: int) -> Execution:
         self.commands.append(command)
         return Execution(0, "")
-
-    def copy_out(self, relative: str, dest: Path) -> None:
-        pass
 
 
 class FakeSandbox(Sandbox):
@@ -393,7 +390,7 @@ class FakePlugin(LanguagePlugin):
     def load_tests(self, root: Path, grader_dir: str, settings: dict[str, Any]) -> list[TestSpec]:
         return list(self.visible)
 
-    def parse_tests(self, raw: list[dict[str, Any]]) -> list[TestSpec]:
+    def parse_tests(self, raw: list[dict[str, Any]], hidden: bool = False) -> list[TestSpec]:
         tests = []
         for t in raw:
             if not t.get("name") or not t.get("run"):
@@ -403,8 +400,11 @@ class FakePlugin(LanguagePlugin):
                                   expected=t.get("expected", "")))
         return tests
 
-    def run_tests(self, tests: list[TestSpec], folder: Path,
-                  session: SandboxSession) -> GradingResult:
+    def grader_files(self) -> dict[str, bytes]:
+        return {"harness": b"fake"}
+
+    def run_tests(self, tests: list[TestSpec], folder: Path, session: SandboxSession,
+                  grader_dir: str) -> GradingResult:
         self.ran.append(list(tests))
         for t in tests:
             session.run(t.run, t.input, t.timeout)

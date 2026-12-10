@@ -50,7 +50,7 @@ class CheckAssignment:
         try:
             tmpl = self.workspace.template(candidate)
             visible = self.plugin.load_tests(tmpl.dir, candidate.grader_dir, tmpl.settings)
-            extra = self.plugin.parse_tests(hidden) if hidden else []
+            extra = self.plugin.parse_tests(hidden, hidden=True) if hidden else []
         except (ExternalServiceError, TemplateConfigError, InvalidTests) as exc:
             raise AssignmentNotGradable(f"the template's tests could not be loaded: {exc}",
                                         classroom=classroom, assignment=slug) from None
