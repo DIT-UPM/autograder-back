@@ -2,9 +2,9 @@
 """What the database adds: hidden tests, and resuming where the service stopped."""
 import json
 
-from src.modules.grading import Context, grade_submission
-from src.modules.service import GradingService
-from src.providers.database import Database
+from autograder.modules.grading import Context, grade_submission
+from autograder.modules.service import GradingService
+from autograder.providers.database import Database
 
 HIDDEN = [
     {"name": "Hidden case 1", "type": "io",

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from src.modules import publish
-from src.modules.grading import grade_submission
+from autograder.modules import publish
+from autograder.modules.grading import grade_submission
 
 from conftest import SOLUTION, template_files
 

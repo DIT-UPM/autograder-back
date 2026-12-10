@@ -12,9 +12,9 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from src.config.settings import Settings
-from src.modules.grading import Context
-from src.providers.database import Database
+from autograder.config.settings import Settings
+from autograder.modules.grading import Context
+from autograder.providers.database import Database
 
 from fake_github import FakeGitHub
 

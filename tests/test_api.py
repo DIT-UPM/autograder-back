@@ -6,7 +6,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from main import create_app
+from autograder.main import create_app
 
 from conftest import API_TOKEN, ORG
 

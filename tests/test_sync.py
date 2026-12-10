@@ -5,8 +5,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from main import create_app
-from src.modules.assignments import sync
+from autograder.main import create_app
+from autograder.modules.assignments import sync
 
 from conftest import API_TOKEN, ORG
 

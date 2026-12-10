@@ -7,14 +7,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 # internal imports
-from src.config.settings import Settings
-from src.modules.grading import Context
-from src.modules.service import GradingService
-from src.providers.database import Database
+from autograder.config.settings import Settings
+from autograder.modules.grading import Context
+from autograder.modules.service import GradingService
+from autograder.providers.database import Database
 # Routers imports
-from src.routers import *
-from src.utilities.constants import SERVICE_NAME, VERSION
-from src.utilities.endpoints_tags import TAGS_METADATA
+from autograder.routers import *
+from autograder.utilities.constants import SERVICE_NAME, VERSION
+from autograder.utilities.endpoints_tags import TAGS_METADATA
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")

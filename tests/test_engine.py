@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.modules import engine
+from autograder.modules import engine
 
 FIXTURES = Path(__file__).parent / "fixtures" / "template_graded_exercise"
 TEMPLATE = FIXTURES / "template"
