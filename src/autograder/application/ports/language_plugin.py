@@ -26,6 +26,10 @@ class LanguagePlugin(ABC):
         whose verdict student code cannot forge. Raises `InvalidTests`."""
 
     @abstractmethod
+    def warnings(self, visible: list[TestSpec], hidden: list[TestSpec]) -> list[str]:
+        """What makes an assignment's score easy to game, for the teacher."""
+
+    @abstractmethod
     def grader_files(self) -> dict[str, bytes]:
         """Files the grader puts in the grader folder of every submission, over the template's
         (the harness that runs inside the sandbox)."""

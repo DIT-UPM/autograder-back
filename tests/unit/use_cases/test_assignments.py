@@ -101,3 +101,10 @@ def test_hidden_tests(world):
     hidden.delete("room", "lab")
     assert hidden.get("room", "lab") == ([], 0)
     assert world.plugin.visible == [spec("visible 1"), spec("visible 2")]
+
+
+def test_check_passes_on_the_plugins_warnings(world):
+    world.platform.declare(declared("lab"))
+    world.plugin.visible = [spec("pytest cases", type="python")]
+    assert world.services.assignments.check.execute("room", "lab", "org/template", "main") == [
+        "pytest cases is risky"]

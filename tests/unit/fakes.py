@@ -410,6 +410,9 @@ class FakePlugin(LanguagePlugin):
                                   expected=t.get("expected", "")))
         return tests
 
+    def warnings(self, visible: list[TestSpec], hidden: list[TestSpec]) -> list[str]:
+        return [f"{t.name} is risky" for t in visible if t.type == "python"]
+
     def grader_files(self) -> dict[str, bytes]:
         return {"harness": b"fake"}
 

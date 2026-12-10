@@ -47,3 +47,14 @@ def test_long_output_is_truncated():
 
 def test_title():
     assert messages.release_title(3, 7, "abcdefg") == "Grading: 3/7 · abcdefg"
+
+
+def test_function_failures_show_the_call_and_both_values():
+    result = GradingResult([TestOutcome(
+        name="f", type="function", passed=False, points=0, max_points=1,
+        reason="it returned a different value", input="half(3)", expected="1.5",
+        returned="1", comparison="± 1e-09")])
+    body = messages.release_body(SUBMISSION, TEMPLATE, result, [], frozenset(), "1")
+    for text in ("Call:", "half(3)", "Expected value:", "1.5", "Value returned:",
+                 "(numbers may differ by up to 1e-09)"):
+        assert text in body

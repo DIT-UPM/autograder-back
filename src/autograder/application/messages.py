@@ -25,6 +25,10 @@ NOTHING = "(nothing)"
 INCLUDED_HINT = ("Your output may contain more text (for example, the `input()` prompts), but it "
                  "must contain the expected output exactly as is, with the same spaces.")
 OUTPUT = "Output:"
+CALL = "Call:"
+EXPECTED_VALUE = "Expected value:"
+RETURNED_VALUE = "Value returned:"
+WITHIN = "(numbers may differ by up to {margin})"
 PROGRAM_ERROR = "Program error:"
 RESTORED = "The original assignment files were used for grading instead of yours: {files}."
 FOOTER = ("<sub>Graded on the course servers · tests from `{repo}@{sha7}` · "
@@ -76,6 +80,14 @@ def release_body(submission: Submission, template: Template, result: GradingResu
                           YOUR_OUTPUT, "", _block(t.output or NOTHING), ""]
                 if t.comparison == "included":
                     lines += [INCLUDED_HINT, ""]
+            elif t.type == "function":
+                lines += [CALL, "", _block(t.input), "", EXPECTED_VALUE, "", _block(t.expected), ""]
+                if t.comparison:
+                    lines += [WITHIN.format(margin=t.comparison.lstrip("± ")), ""]
+                if t.returned:
+                    lines += [RETURNED_VALUE, "", _block(t.returned), ""]
+                if t.output:
+                    lines += [OUTPUT, "", _block(t.output), ""]
             elif t.output:
                 lines += [OUTPUT, "", _block(t.output), ""]
             if t.error.strip():

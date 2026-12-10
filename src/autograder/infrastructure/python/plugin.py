@@ -53,6 +53,15 @@ class PythonPlugin(LanguagePlugin):
                                f"`function` or `io` tests instead: {forgeable}", names=forgeable)
         return tests
 
+    def warnings(self, visible: list[TestSpec], hidden: list[TestSpec]) -> list[str]:
+        total = sum(t.points for t in visible) + sum(t.points for t in hidden)
+        forgeable = sum(t.points for t in visible if t.type in NOT_FOR_HIDDEN)
+        if total and forgeable * 2 > total:
+            return [f"{forgeable} of the {total} points come from visible pytest tests, which a "
+                    "determined student can pass without solving the exercise: score most of "
+                    "the work with hidden `function` or `io` tests"]
+        return []
+
     def grader_files(self) -> dict[str, bytes]:
         return {"engine.py": Path(engine.__file__).read_bytes()}
 

@@ -68,14 +68,21 @@ class AssignmentOut(BaseModel):
 class HiddenTestsIn(BaseModel):
     tests: list[dict[str, Any]] = Field(
         description="Tests only the grader runs, in the Classroom 50 format (the same as "
-                    "`.grader/tests.json`). They are added to the visible ones. `input` and "
-                    "`expected` go inline: `input-file` and `expected-file` are not supported. "
-                    "Students see in their Release whether each hidden test passed, but not "
-                    "its input, expected output or their own output.",
+                    "`.grader/tests.json`). They are added to the visible ones and run in a "
+                    "sandbox of their own. Types: `io`, `run` and `function` (calls a function "
+                    "of the student with `args` and compares the value returned with "
+                    "`expected`, within `tolerance`); not `python`, because student code runs "
+                    "inside pytest and can change its result. `input` and `expected` go inline: "
+                    "`input-file` and `expected-file` are not supported. Students see in their "
+                    "Release whether each hidden test passed, but not its input, expected "
+                    "output or their own output.",
         examples=[[{"name": "Exercise 1 · hidden case 1",
                     "type": "io", "run": "python exercise_01_greeting.py",
                     "input": "Marta\n", "expected": "Hola, Marta.",
-                    "comparison": "included", "timeout": 10, "points": 1}]])
+                    "comparison": "included", "timeout": 10, "points": 1},
+                   {"name": "Exercise 3 · hidden case 1", "type": "function",
+                    "run": "exercise_03_temperature.py", "function": "celsius_to_fahrenheit",
+                    "args": [37.5], "expected": 99.5, "tolerance": 1e-9, "points": 1}]])
 
 
 class HiddenTestsOut(BaseModel):
