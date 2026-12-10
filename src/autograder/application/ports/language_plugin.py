@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from pathlib import Path
+from typing import Any
+
+from ...domain.grading import GradingResult, TestSpec
+from .sandbox import SandboxSession
+
+
+class LanguagePlugin(ABC):
+    """What grading depends on for one language: the test file format, how each test type runs,
+    and the student-side files."""
+
+    name: str
+    engine_version: str
+
+    @abstractmethod
+    def load_tests(self, root: Path, grader_dir: str, settings: dict[str, Any]) -> list[TestSpec]:
+        """The visible tests of a template or prepared submission. Raises `InvalidTests`."""
+
+    @abstractmethod
+    def parse_tests(self, raw: list[dict[str, Any]]) -> list[TestSpec]:
+        """Tests given inline (hidden tests): no `*-file` fields. Raises `InvalidTests`."""
+
+    @abstractmethod
+    def run_tests(self, tests: list[TestSpec], folder: Path,
+                  session: SandboxSession) -> GradingResult:
+        """Runs the tests on a prepared submission inside a sandbox session."""

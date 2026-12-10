@@ -38,18 +38,20 @@ dependency rule, enforced with `import-linter`:
 domain  <-  application  <-  infrastructure, api
 ```
 
-Inner layers never import outer ones. Target layout (being introduced in Phase 1 of the plan; until
-then the code is in `code/src/` with the older `modules/`, `providers/`, `routers/` layout):
+Inner layers never import outer ones. Layout:
 
 | Folder (`src/autograder/`) | What goes there |
 |---|---|
 | `domain/` | Entities and value objects. Pure: no I/O, no framework imports. |
-| `application/ports/` | Interfaces the use cases depend on: `ClassroomPlatform`, `CodeHost`, `Sandbox`, `LanguagePlugin`, one `Store` per aggregate, `Clock`. |
+| `application/ports/` | Interfaces the use cases depend on: `ClassroomPlatform`, `CodeHost`, `Workspace`, `Sandbox`, `LanguagePlugin`, one `Store` per aggregate, `Clock`. |
 | `application/use_cases/` | One module per use case. Ports arrive through the constructor. |
-| `infrastructure/` | Adapters implementing the ports: `classroom50/`, `github/`, `docker/`, `python/`, `postgres/`. |
+| `application/errors.py`, `messages.py`, `services.py` | Error codes; the student-facing message catalog; `build_services`, which wires use cases to ports. |
+| `infrastructure/` | Adapters implementing the ports: `classroom50/`, `github/`, `filesystem/`, `docker/`, `local/`, `python/`, `postgres/`; settings and the background workers. |
 | `api/` | FastAPI routers, DTO schemas, presenters (domain to DTO), auth dependencies, error mapping. |
 | `student/` | `engine.py` and `check.py`, the files copied into assignments. |
-| `bootstrap.py` | Composition root: builds the adapters and wires them into the use cases. |
+| `bootstrap.py` | Composition root: builds the adapters and wires them into the use cases. `main.py` is the entry point. |
+
+The contracts are in `pyproject.toml` (`[tool.importlinter]`); `lint-imports` checks them.
 
 - No use case imports an adapter. The API never returns domain objects: presenters build DTOs.
 - API errors are `{"code": "...", "message": "...", "params": {...}}`, so the front end can
@@ -84,13 +86,14 @@ risks: `docs/security.md` in `Autograder`.
 
 ## Student-side files
 
-`engine.py` (today `code/src/modules/engine.py`) and `check.py` are copied into every assignment.
+`src/autograder/student/engine.py` and `check.py` are copied into every assignment.
 
 - Standard library only, Python 3.9 compatible, self-contained.
 - Their public names (`load_tests`, `evaluate`, `local_runner`, `explain_difference`,
   `TestResult`, ...) cannot change: students already have copies that are never updated.
 - `engine.py` must be byte-for-byte identical in every copy (the example assignment fixture
-  included). After changing it, bump `ENGINE_VERSION`.
+  included; a unit test checks it). After changing it, bump `ENGINE_VERSION`.
+- Linters never rewrite them: they are excluded from ruff's fixes and from mypy.
 - They are MIT-licensed (`SPDX-License-Identifier: MIT`). Never move AGPL code into them.
 
 ## Licensing
@@ -102,15 +105,16 @@ Every other source file carries `# SPDX-License-Identifier: AGPL-3.0-or-later` a
 
 - Tests pass before every commit.
 - Every security fix comes with the test of its attack, written first and seen failing.
-- Unit tests use no network. GitHub is faked (`tests/fake_github.py`); use cases are tested with
-  in-memory fakes of every port.
+- Unit tests (`tests/unit/`) use no network and no database: use cases are tested with the
+  in-memory fakes of every port in `tests/unit/fakes.py`. Integration tests (`tests/integration/`)
+  run the real adapters against a fake GitHub (`tests/fake_github.py`) and PostgreSQL.
 - Tests that need Docker are marked, and run in CI where Docker is available.
 
 ## Material
 
 No secrets and no real course material, ever: no real tests, hidden tests or solutions of any
 course. Example material comes only from the example assignment
-(`code/tests/fixtures/template_graded_exercise/`) or is synthetic.
+(`tests/fixtures/template_graded_exercise/`) or is synthetic.
 
 ## Git
 
@@ -121,22 +125,19 @@ course. Example material comes only from the example assignment
 
 ## Running
 
-The tests need a throw-away PostgreSQL (they wipe it on every test). Without
-`TEST_DATABASE_URL` only the engine tests run.
+Python 3.12. The integration and API tests need a throw-away PostgreSQL (they wipe it on every
+test); without `TEST_DATABASE_URL` only the unit tests run.
 
 ```bash
 docker run -d --rm --name grader-test-db -p 5433:5432 -e POSTGRES_PASSWORD=test postgres:16
-pip install -r requirements-dev.txt          # Python 3.12
-cd code
+pip install -e '.[dev]'
 TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest
+ruff check . && mypy && lint-imports        # all must pass before every commit
 ```
 
 Images:
 
 ```bash
 docker build -t autograder-back .
-docker build -t grader-sandbox:3.12 sandbox
+docker build -t grader-sandbox:3.12 sandbox/python
 ```
-
-Linters and type checking (`ruff`, `mypy`, `import-linter`, configured in `pyproject.toml`) arrive
-in Phase 1; once they exist, they pass before every commit.

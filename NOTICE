@@ -8,9 +8,10 @@ Exception: the student-side files, which are copied into every assignment reposi
 licensed under the MIT License (SPDX: MIT), so that student work built from an assignment
 template is not bound by the AGPL. The full text is in LICENSES/MIT.txt. These files are:
 
-  - code/src/modules/engine.py   (copied into assignments as .grader/engine.py)
-  - check.py                     (today only in the example assignment:
-                                  code/tests/fixtures/template_graded_exercise/template/check.py)
+  - src/autograder/student/engine.py   (copied into assignments as .grader/engine.py)
+  - src/autograder/student/check.py    (copied into assignments as check.py)
+
+Their copies in the example assignment (tests/fixtures/template_graded_exercise/) are MIT too.
 
 Each of them carries an "SPDX-License-Identifier: MIT" header. Code under the AGPL must never
 be moved into them.

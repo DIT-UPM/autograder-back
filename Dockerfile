@@ -15,14 +15,13 @@ COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 RUN useradd --create-home --uid 10001 grader \
  && install -d -o 10001 -g 10001 /var/lib/grader
 
-WORKDIR /usr/src/fastapi
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY ./code/main.py .
-COPY ./code/src ./src
+WORKDIR /usr/src/autograder
+COPY pyproject.toml README.md LICENSE NOTICE ./
+COPY LICENSES ./LICENSES
+COPY src ./src
+RUN pip install --no-cache-dir .
 
 USER grader
 EXPOSE 8000
 # One process only: the background workers live in it. Grading parallelism is GRADER_WORKERS.
-CMD ["fastapi", "run", "main.py", "--port", "8000", "--workers", "1"]
+CMD ["uvicorn", "autograder.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
