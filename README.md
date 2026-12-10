@@ -151,7 +151,7 @@ and in the "Download scores" CSV, and why the Classroom 50 score collector leave
 
 The service's scores are recognised by the `submit/manual-grader-` prefix. Checked against the
 Classroom 50 code of 5 November 2026 (commit `b6d81a4`). If Classroom 50 changes the format of
-`scores.json`, review `code/src/modules/publish.py`.
+`scores.json`, review `src/autograder/infrastructure/classroom50/`.
 
 ## Stopping, moving and backing up
 
@@ -197,11 +197,11 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md#tests). In short:
 
 ```bash
 docker run -d --name grader-test-db -p 5433:5432 -e POSTGRES_PASSWORD=test postgres:16
-pip install -r requirements-dev.txt
-cd code && TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest
+pip install -e '.[dev]'
+TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest
 ```
 
-The tests grade the example assignment (`code/tests/fixtures/template_graded_exercise/`):
+The tests grade the example assignment (`tests/fixtures/template_graded_exercise/`):
 
 | Submission | Score |
 |---|---|

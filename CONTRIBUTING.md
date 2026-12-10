@@ -19,7 +19,7 @@ translate them.
 
 ## The engine is shared
 
-`code/src/modules/engine.py` is copied into every assignment as `.grader/engine.py`, so that
+`src/autograder/student/engine.py` is copied into every assignment as `.grader/engine.py`, so that
 students run exactly the same code with `check.py`. It must be byte-for-byte identical everywhere.
 
 - Change it only here, never in an assignment repository.
@@ -29,8 +29,8 @@ students run exactly the same code with `check.py`. It must be byte-for-byte ide
   assignment that is still open:
 
   ```bash
-  cp code/src/modules/engine.py ../template-graded-exercise/.grader/engine.py
-  cp code/src/modules/engine.py ../<assignment>/.grader/engine.py
+  cp src/autograder/student/engine.py tests/fixtures/template_graded_exercise/template/.grader/
+  cp src/autograder/student/engine.py ../<assignment>/.grader/engine.py
   ```
 
 - Do not rename its public names (`load_tests`, `evaluate`, `local_runner`, `explain_difference`,
@@ -39,25 +39,34 @@ students run exactly the same code with `check.py`. It must be byte-for-byte ide
 
 ## Code
 
-The layout follows the STRAST FastAPI template:
+The architecture and its dependency rule are in [`AGENTS.md`](AGENTS.md#architecture). Where
+each piece lives in `src/autograder/`:
 
-| Folder | What goes there |
+| Module | What it does |
 |---|---|
-| `code/main.py` | The FastAPI app: routers, and the start-up and shutdown of the background service. |
-| `code/src/routers/` | One router per group of endpoints. Endpoint paths and tags are in `utilities/endpoints_tags.py`. |
-| `code/src/data_models/` | Pydantic models of requests and responses. Their descriptions and examples are the API docs: write them for someone trying the API in `/docs`. |
-| `code/src/modules/` | The grading logic: engine, submissions, reports, publishing scores, the background service. |
-| `code/src/providers/` | Access to the outside: PostgreSQL, the GitHub API and Docker. |
-| `code/src/config/` | Settings from environment variables. |
-| `code/src/utilities/` | Constants, endpoint names and API authentication. |
+| `domain/` | `Assignment`, `DeclaredAssignment`, `Submission`, `Template`, `TestSpec`, `TestOutcome`, `GradingResult`, `Job`, `PendingScore`. |
+| `application/ports/` | `ClassroomPlatform`, `CodeHost`, `Workspace`, `Sandbox`, `LanguagePlugin`, the stores, `Clock`. |
+| `application/use_cases/` | `check_assignment`, `manage_assignments`, `sync_assignments`, `manage_hidden_tests`, `watch_pushes`, `list_students`, `enqueue_job`, `request_grading`, `grade_submission`, `process_next_job`, `query_jobs`, `save_scores`, `service_health`, `recover_interrupted_work`. |
+| `application/errors.py` | Errors with a machine-readable `code`, an English `message` and `params`. |
+| `application/messages.py` | Every text students read (the Release). |
+| `application/services.py` | `build_services`: wires the use cases to the ports. |
+| `infrastructure/classroom50/` | `assignments.json`, student repository names, `result.json`, `scores.json`. |
+| `infrastructure/github/` | The REST client and the code host (repositories, tarballs, Releases). |
+| `infrastructure/filesystem/` | The work folder: templates and prepared submissions. |
+| `infrastructure/docker/`, `infrastructure/local/` | The sandboxes. |
+| `infrastructure/python/` | The Python plugin, on top of `student/engine.py`. |
+| `infrastructure/postgres/` | Migrations and one store per aggregate. |
+| `infrastructure/background.py` | Workers, score saver and watcher threads. |
+| `api/` | Routers, DTOs (`schemas.py`), presenters, auth and error mapping. Descriptions and examples in `schemas.py` are the API docs: write them for someone trying the API in `/docs`. |
+| `bootstrap.py` | The composition root. `main.py` is the entry point. |
 
 - **All state goes in PostgreSQL**, never in files or memory: the service must resume where it
   stopped, and moving the database volume must be enough to move the service. The work folder is a
   disposable cache.
 - **Schema changes are new migrations.** Add an entry at the end of `MIGRATIONS` in
-  `providers/database.py`; never edit one that has been released.
+  `infrastructure/postgres/migrations.py`; never edit one that has been released.
 - **One process.** The background workers live in the API process, so the image runs a single
-  `fastapi` worker. Grading parallelism is `GRADER_WORKERS`.
+  worker. Grading parallelism is `GRADER_WORKERS`.
 - **Endpoints are synchronous functions** (`def`, not `async def`): they call the database and
   GitHub with blocking clients, and FastAPI runs them in its thread pool.
 - **Never run student code outside the sandbox.** `LocalSandbox` exists only for development and
@@ -71,26 +80,34 @@ The layout follows the STRAST FastAPI template:
 
 ## Tests
 
-The tests need a PostgreSQL server; they wipe the database they are given on every test, so use a
-throw-away one:
+| Folder | What it tests |
+|---|---|
+| `tests/unit/` | Use cases with in-memory fakes of every port (`unit/fakes.py`), the engine, the Release text, the API error format. No database, no network. |
+| `tests/integration/` | The real adapters against a fake GitHub (`tests/fake_github.py`) and PostgreSQL. |
+| `tests/api/` | The whole application through HTTP, with its background workers. |
+
+The integration and API tests need a PostgreSQL server; they wipe the database they are given on
+every test, so use a throw-away one:
 
 ```bash
-docker run -d --name grader-test-db -p 5433:5432 -e POSTGRES_PASSWORD=test postgres:16
-pip install -r requirements-dev.txt
-cd code
+docker run -d --rm --name grader-test-db -p 5433:5432 -e POSTGRES_PASSWORD=test postgres:16
+pip install -e '.[dev]'
 TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest
 CLASSROOM50_SCHEMAS=~/classroom50/schemas TEST_DATABASE_URL=... pytest   # also checks the schemas
+ruff check . && mypy && lint-imports
 ```
 
-Without `TEST_DATABASE_URL`, only the engine tests run. All tests must pass before merging. They
-need neither network nor Docker: GitHub is faked (`tests/fake_github.py`) and student code runs
-with `LocalSandbox`. The Docker sandbox is not covered by the tests: check it on a real server.
+Without `TEST_DATABASE_URL`, only the unit tests run. All tests and checks must pass before
+merging. Student code runs with `LocalSandbox`; the Docker sandbox is not covered by the tests yet:
+check it on a real server.
 
 `tests/fixtures/` holds only example material, never real course tests or solutions:
 
 - `template_graded_exercise/`: the whole `template-graded-exercise` repository, which is also the
   smoke-test assignment. When it changes, copy it again:
-  `git -C ../template-graded-exercise archive HEAD | tar -x -C code/tests/fixtures/template_graded_exercise/template`.
+  `git -C ../template-graded-exercise archive HEAD | tar -x -C tests/fixtures/template_graded_exercise/template`.
+  Its `.grader/engine.py` and `check.py` must stay identical to the ones in
+  `src/autograder/student/` (a unit test checks it).
 
 ## Commits
 
