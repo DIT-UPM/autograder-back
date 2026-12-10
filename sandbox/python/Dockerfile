@@ -4,7 +4,8 @@
 # assignments need (libraries, data) has to be here or in the assignment repository.
 FROM python:3.12-slim
 
-# uid 10001 must match SANDBOX_USER in code/src/providers/sandbox.py and the grader image's user.
+# uid 10001 must match SANDBOX_UID in src/autograder/infrastructure/docker/sandbox.py. The
+# grader mounts /submission (and the grader folder in it) as size-limited tmpfs.
 RUN pip install --no-cache-dir "pytest>=8,<9" \
  && useradd --create-home --uid 10001 student \
  && install -d -o 10001 -g 10001 /submission

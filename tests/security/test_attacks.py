@@ -246,8 +246,8 @@ def test_v9_huge_output_fails_the_test_and_is_capped(attack, env, monkeypatch):
     sizes: list[int] = []
     real_open = grade.sandbox.open
 
-    def spy_open(folder):
-        manager = real_open(folder)
+    def spy_open(folder, grader_dir):
+        manager = real_open(folder, grader_dir)
 
         class Spy:
             def __enter__(self):

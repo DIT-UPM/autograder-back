@@ -33,7 +33,8 @@ class LocalSandbox(Sandbox):
         self.python = python
 
     @contextmanager
-    def open(self, folder: Path) -> Iterator[SandboxSession]:
+    def open(self, folder: Path, grader_dir: str) -> Iterator[SandboxSession]:
+        """No isolation at all: the grader folder is NOT protected from student code."""
         if not self.insecure:
             raise SandboxError("local sandbox without isolation: set SANDBOX_INSECURE=true if you "
                                "really want to run student code without a container")

@@ -364,7 +364,7 @@ class FakeSandbox(Sandbox):
         self.fail = False
 
     @contextmanager
-    def open(self, folder: Path) -> Iterator[SandboxSession]:
+    def open(self, folder: Path, grader_dir: str) -> Iterator[SandboxSession]:
         if self.fail:
             raise SandboxError("no sandbox")
         session = FakeSession(folder)

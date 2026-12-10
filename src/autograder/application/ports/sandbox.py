@@ -21,9 +21,9 @@ class Sandbox(ABC):
     """Where student code runs. Raises `SandboxError` when it cannot."""
 
     @abstractmethod
-    def open(self, folder: Path) -> AbstractContextManager[SandboxSession]:
+    def open(self, folder: Path, grader_dir: str) -> AbstractContextManager[SandboxSession]:
         """A session with its own copy of `folder`, removed when the context ends. What runs in
-        it never changes `folder` or another session."""
+        it never changes `folder` or another session, nor the copy of `grader_dir`."""
 
     @abstractmethod
     def remove_leftovers(self) -> int:

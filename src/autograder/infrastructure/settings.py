@@ -66,6 +66,7 @@ class Settings:
                 "memory": os.environ.get("SANDBOX_MEMORY", "256m"),
                 "cpus": os.environ.get("SANDBOX_CPUS", "1"),
                 "processes": _int("SANDBOX_PROCESSES", 128),
+                "disk": os.environ.get("SANDBOX_DISK", "100m"),
                 "insecure": os.environ.get("SANDBOX_INSECURE", "").lower() in ("1", "true", "yes"),
             },
         )

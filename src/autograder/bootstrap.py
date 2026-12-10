@@ -43,7 +43,8 @@ def create_sandbox(config: dict[str, object]) -> Sandbox:
                              memory=str(config.get("memory", "256m")),
                              cpus=str(config.get("cpus", "1")),
                              processes=int(str(config.get("processes", 128))),
-                             docker=str(config.get("docker", "docker")))
+                             docker=str(config.get("docker", "docker")),
+                             disk=str(config.get("disk", "100m")))
     if kind == "local":
         python = config.get("python")
         return LocalSandbox(insecure=bool(config.get("insecure")),

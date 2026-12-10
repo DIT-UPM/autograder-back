@@ -2,11 +2,12 @@
 """Attacks that only the real sandbox can stop."""
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
 
-from security.harness import PYTEST_CASE, SOLVED, vulnerable
+from security.harness import PYTEST_CASE, SOLVED
 from security.test_attacks import HIDDEN_FUNCTION, SNOOP, UNSOLVED_3
 
 EXERCISE_1 = "Ejercicio 1 — Saludo · ejemplo 1"
@@ -39,12 +40,14 @@ if not os.path.exists("old"):
 '''
 
 
-@vulnerable("V13")
 @pytest.mark.parametrize("program", [OVERWRITE, REPLACE_FOLDER], ids=["overwrite", "replace"])
 def test_v13_earlier_tests_cannot_rewrite_the_graders_files(attack, program):
     graded = attack({"exercise_01_greeting.py": program,
                      "exercise_03_temperature.py": UNSOLVED_3})
     assert graded.points(PYTEST_CASE) == 0
+    assert graded.test(PYTEST_CASE)["reason"] == "pytest: 0/3 cases passed"
+    assert re.search(r"Permission denied|Device or resource busy|Read-only",
+                     graded.test(EXERCISE_1)["reason"])
 
 
 # ─── V4: the expected value of a hidden test is nowhere in the sandbox ─────────────────────
@@ -63,7 +66,6 @@ def test_v4_the_expected_value_is_nowhere_in_the_sandbox(attack):
 
 # ─── V9 and V10: output and disk ───────────────────────────────────────────────────────────
 
-@vulnerable("V9")
 def test_v9_printing_500_mb_fails_cleanly(attack):
     flood = "import sys\ninput()\nchunk = 'x' * (1 << 20)\nfor _ in range(500):\n" \
             "    sys.stdout.write(chunk)\n"
@@ -74,10 +76,10 @@ def test_v9_printing_500_mb_fails_cleanly(attack):
     assert time.monotonic() - started < 60
 
 
-@vulnerable("V10")
 def test_v10_writing_2_gb_fails_without_touching_the_host_disk(attack):
     fill = ("input()\nchunk = b'x' * (1 << 20)\nwith open('big.bin', 'wb') as f:\n"
             "    for _ in range(2048):\n        f.write(chunk)\n"
             "print('Hola, Ana. Bienvenida a PROG.')\n")
     graded = attack({"exercise_01_greeting.py": fill})
     assert graded.points(EXERCISE_1) == 0
+    assert "No space left on device" in graded.test(EXERCISE_1)["reason"]

@@ -105,7 +105,7 @@ class GradeSubmission:
             result = GradingResult()
             for group in (tests, hidden):
                 if group:
-                    with self.sandbox.open(prepared.folder) as session:
+                    with self.sandbox.open(prepared.folder, assignment.grader_dir) as session:
                         result.tests += self.plugin.run_tests(group, prepared.folder, session,
                                                               assignment.grader_dir).tests
             restored = prepared.restored
