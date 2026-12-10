@@ -81,5 +81,10 @@ class GradingError(AppError):
     code = "grading_error"
 
 
+class SubmissionTooLarge(GradingError):
+    """The repository, or what it extracts to, is larger than the grader accepts."""
+    code = "submission_too_large"
+
+
 class SandboxError(AppError):
     code = "sandbox_error"

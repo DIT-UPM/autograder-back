@@ -9,6 +9,7 @@ from .ports import (
     ClassroomPlatform,
     Clock,
     CodeHost,
+    GradedCommitStore,
     JobStore,
     LanguagePlugin,
     PendingScoreStore,
@@ -50,13 +51,14 @@ class Services:
 
 def build_services(*, platform: ClassroomPlatform, code_host: CodeHost, workspace: Workspace,
                    sandbox: Sandbox, plugin: LanguagePlugin, assignments: AssignmentStore,
-                   jobs: JobStore, pending_scores: PendingScoreStore, clock: Clock) -> Services:
+                   jobs: JobStore, pending_scores: PendingScoreStore,
+                   graded: GradedCommitStore, clock: Clock) -> Services:
     """Wires the use cases to the ports. The composition root gives it the adapters; the unit
     tests give it fakes."""
     check = CheckAssignment(platform, workspace, plugin)
     enqueue = EnqueueJob(jobs)
     grade = GradeSubmission(platform, code_host, workspace, sandbox, plugin, pending_scores,
-                            clock)
+                            graded, clock)
     return Services(
         assignments=ManageAssignments(assignments, check),
         sync_assignments=SyncAssignments(platform, assignments, check),

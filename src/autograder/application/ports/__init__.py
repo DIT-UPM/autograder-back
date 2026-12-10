@@ -5,9 +5,10 @@ from .clock import Clock
 from .code_host import CodeHost, PublishedResult
 from .language_plugin import LanguagePlugin
 from .sandbox import Sandbox, SandboxSession
-from .stores import AssignmentStore, JobStore, PendingScoreStore, Store
+from .stores import AssignmentStore, GradedCommitStore, JobStore, PendingScoreStore, Store
 from .workspace import Workspace
 
-__all__ = ["AssignmentStore", "ClassroomPlatform", "Clock", "CodeHost", "JobStore",
+__all__ = ["AssignmentStore", "ClassroomPlatform", "Clock", "CodeHost", "GradedCommitStore",
+           "JobStore",
            "LanguagePlugin", "PendingScoreStore", "PublishedResult", "Sandbox", "SandboxSession",
            "Store", "Workspace"]

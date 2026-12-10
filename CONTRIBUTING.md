@@ -85,6 +85,7 @@ each piece lives in `src/autograder/`:
 | `tests/unit/` | Use cases with in-memory fakes of every port (`unit/fakes.py`), the engine, the Release text, the API error format. No database, no network. |
 | `tests/integration/` | The real adapters against a fake GitHub (`tests/fake_github.py`) and PostgreSQL. |
 | `tests/api/` | The whole application through HTTP, with its background workers. |
+| `tests/security/` | One test per attack on the grade (see [`docs/security.md`](docs/security.md)). Those in `docker/` need the real sandbox. |
 
 The integration and API tests need a PostgreSQL server; they wipe the database they are given on
 every test, so use a throw-away one:
@@ -98,8 +99,16 @@ ruff check . && mypy && lint-imports
 ```
 
 Without `TEST_DATABASE_URL`, only the unit tests run. All tests and checks must pass before
-merging. Student code runs with `LocalSandbox`; the Docker sandbox is not covered by the tests yet:
-check it on a real server.
+merging. Student code runs with `LocalSandbox`, except in `tests/security/docker/`, which needs
+Docker and the sandbox image:
+
+```bash
+docker build -t grader-sandbox:test sandbox/python
+SANDBOX_TEST_IMAGE=grader-sandbox:test TEST_DATABASE_URL=... pytest -m docker
+```
+
+A new attack comes with its test first, marked `@vulnerable("Vn")` (a strict xfail) until its fix
+removes the mark.
 
 `tests/fixtures/` holds only example material, never real course tests or solutions:
 

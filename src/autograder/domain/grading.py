@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 DEFAULT_TIMEOUT = 10
 
@@ -22,6 +23,10 @@ class TestSpec:
     comparison: str = "included"
     timeout: int = DEFAULT_TIMEOUT
     exit_code: int = 0
+    function: str = ""            # `function` tests: what to call, with what, and the margin
+    args: list[Any] = field(default_factory=list)
+    kwargs: dict[str, Any] = field(default_factory=dict)
+    tolerance: float | None = None
 
 
 @dataclass
@@ -40,6 +45,7 @@ class TestOutcome:
     output: str = ""
     error: str = ""
     comparison: str = ""
+    returned: str = ""      # `function` tests: the value returned, as JSON
     difference: str = ""    # where the output differs from the expected one, if it does
 
 
@@ -63,6 +69,7 @@ class Execution:
     output: str
     error: str = ""
     timed_out: bool = False
+    too_much_output: bool = False
 
 
 def _parse(date: str) -> datetime:

@@ -39,7 +39,7 @@ class ManageHiddenTests:
             tests: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
         """Validates and replaces the hidden tests. Returns (tests, total points)."""
         candidate = replace(self._get(classroom, slug), hidden_tests=tests)
-        hidden = self.plugin.parse_tests(tests)
+        hidden = self.plugin.parse_tests(tests, hidden=True)
         try:
             template = self.workspace.template(candidate)
             visible = self.plugin.load_tests(template.dir, candidate.grader_dir,

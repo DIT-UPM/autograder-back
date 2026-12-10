@@ -24,6 +24,7 @@ from .infrastructure.github.code_host import GitHubCodeHost
 from .infrastructure.local.sandbox import LocalSandbox
 from .infrastructure.postgres.assignments import PostgresAssignmentStore
 from .infrastructure.postgres.connection import create_pool
+from .infrastructure.postgres.graded_commits import PostgresGradedCommitStore
 from .infrastructure.postgres.jobs import PostgresJobStore
 from .infrastructure.postgres.migrations import migrate
 from .infrastructure.postgres.pending_scores import PostgresPendingScoreStore
@@ -42,7 +43,8 @@ def create_sandbox(config: dict[str, object]) -> Sandbox:
                              memory=str(config.get("memory", "256m")),
                              cpus=str(config.get("cpus", "1")),
                              processes=int(str(config.get("processes", 128))),
-                             docker=str(config.get("docker", "docker")))
+                             docker=str(config.get("docker", "docker")),
+                             disk=str(config.get("disk", "100m")))
     if kind == "local":
         python = config.get("python")
         return LocalSandbox(insecure=bool(config.get("insecure")),
@@ -72,18 +74,20 @@ def build_container(settings: Settings) -> Container:
     assignments = PostgresAssignmentStore(pool)
     jobs = PostgresJobStore(pool)
     pending = PostgresPendingScoreStore(pool)
+    graded = PostgresGradedCommitStore(pool)
 
     github = GitHub(settings.github_token, api=settings.github_api, web=settings.github_web)
     code_host = GitHubCodeHost(github, settings.organization, web=settings.github_web)
     platform = Classroom50Platform(github, settings.organization, settings.config_repo)
-    workspace = LocalWorkspace(settings.work_dir, code_host)
+    workspace = LocalWorkspace(settings.work_dir, code_host,
+                               max_bytes=settings.max_submission_bytes)
     sandbox = create_sandbox(settings.sandbox)
     plugin = PythonPlugin()
     clock = SystemClock()
 
     services = build_services(platform=platform, code_host=code_host, workspace=workspace,
                               sandbox=sandbox, plugin=plugin, assignments=assignments, jobs=jobs,
-                              pending_scores=pending, clock=clock)
+                              pending_scores=pending, graded=graded, clock=clock)
     background = BackgroundService(services, settings.workers, settings.save_every,
                                    settings.watch_tick)
     return Container(settings=settings, services=services, github=github, pool=pool,

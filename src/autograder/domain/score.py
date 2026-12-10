@@ -24,6 +24,22 @@ class PendingScore:
 
 
 @dataclass(frozen=True)
+class GradedCommit:
+    """A commit graded with a given set of tests. The grader's own record: what decides whether a
+    commit was already graded, never anything in the student's repository."""
+    repo: str                   # owner/name
+    sha: str
+    fingerprint: str            # of the visible and hidden tests
+    classroom: str
+    slug: str
+    username: str
+    points: int
+    max_points: int
+    release_url: str | None = None
+    graded_at: datetime | None = None
+
+
+@dataclass(frozen=True)
 class GradingReport:
     """Everything the platform needs to build its result record for one grading run."""
     classroom: str

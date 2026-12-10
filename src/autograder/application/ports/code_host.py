@@ -20,23 +20,21 @@ class CodeHost(ABC):
 
     @abstractmethod
     def latest_commit(self, repo: str, until: str | None = None) -> Commit:
-        """The latest commit on the default branch of one of the organization's repositories,
-        or the latest one before `until`."""
+        """The head of the default branch of one of the organization's repositories, or what it
+        was at `until`. Its date is when it was pushed, by the code host's clock: never the
+        commit's own date, which the student controls."""
 
     @abstractmethod
     def resolve(self, repo: str, ref: str) -> str:
         """The commit sha a branch, tag or sha of `owner/repo` points to."""
 
     @abstractmethod
-    def download(self, repo: str, sha: str, dest: Path) -> None:
-        """Extracts `owner/repo` at `sha` into `dest`, safely (nothing outside `dest`)."""
+    def download(self, repo: str, sha: str, dest: Path, max_bytes: int | None = None) -> None:
+        """Extracts `owner/repo` at `sha` into `dest`, safely (nothing outside `dest`). Raises
+        `SubmissionTooLarge` if it is, or extracts to, more than `max_bytes`."""
 
     @abstractmethod
-    def find_result(self, submission: Submission, fingerprint: str) -> str | None:
-        """URL of a result already published for this commit with these tests, if any."""
-
-    @abstractmethod
-    def publish_result(self, submission: Submission, title: str, body: str, fingerprint: str,
+    def publish_result(self, submission: Submission, title: str, body: str,
                        stamp: str) -> PublishedResult:
         """Publishes a result for the student (a Release on the graded commit)."""
 

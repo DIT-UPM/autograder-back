@@ -28,6 +28,10 @@ class GitHubError(RuntimeError):
         self.message = message
 
 
+class ResponseTooLarge(GitHubError):
+    """The response is larger than the caller accepts; it was not read whole."""
+
+
 class Conflict(GitHubError):
     """The file changed between reading and writing (another commit got there first)."""
 
@@ -46,7 +50,8 @@ class GitHub:
 
     def _request(self, method: str, url: str, body: bytes | None = None,
                  content_type: str = "application/json",
-                 accept: str = "application/vnd.github+json") -> tuple[int, dict[str, str], bytes]:
+                 accept: str = "application/vnd.github+json",
+                 max_bytes: int | None = None) -> tuple[int, dict[str, str], bytes]:
         if not url.startswith("http"):
             url = f"{self.api}{url}"
         headers = {
@@ -62,7 +67,12 @@ class GitHub:
             req = urllib.request.Request(url, data=body, method=method, headers=headers)
             try:
                 with urllib.request.urlopen(req, timeout=60) as resp:
-                    return resp.status, dict(resp.headers), resp.read()
+                    if max_bytes is None:
+                        return resp.status, dict(resp.headers), resp.read()
+                    data = resp.read(max_bytes + 1)
+                    if len(data) > max_bytes:
+                        raise ResponseTooLarge(0, f"more than {max_bytes} bytes", url)
+                    return resp.status, dict(resp.headers), data
             except urllib.error.HTTPError as exc:
                 data = exc.read()
                 status = exc.code
@@ -115,8 +125,10 @@ class GitHub:
 
     # ─── Operations ──────────────────────────────────────────────────────────
 
-    def download_tarball(self, owner: str, repo: str, ref: str) -> bytes:
-        _, _, data = self._request("GET", f"/repos/{owner}/{repo}/tarball/{ref}")
+    def download_tarball(self, owner: str, repo: str, ref: str,
+                         max_bytes: int | None = None) -> bytes:
+        _, _, data = self._request("GET", f"/repos/{owner}/{repo}/tarball/{ref}",
+                                   max_bytes=max_bytes)
         return data
 
     def read_file(self, owner: str, repo: str, path: str,

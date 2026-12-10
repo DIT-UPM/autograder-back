@@ -22,6 +22,7 @@ from autograder.application.ports import (
     ClassroomPlatform,
     Clock,
     CodeHost,
+    GradedCommitStore,
     JobStore,
     LanguagePlugin,
     PendingScoreStore,
@@ -33,7 +34,7 @@ from autograder.application.ports import (
 from autograder.domain.assignment import Assignment, DeclaredAssignment, TemplateRef
 from autograder.domain.grading import Execution, GradingResult, TestOutcome, TestSpec
 from autograder.domain.job import Job
-from autograder.domain.score import GradingReport, PendingScore, SaveStatus
+from autograder.domain.score import GradedCommit, GradingReport, PendingScore, SaveStatus
 from autograder.domain.submission import (
     Commit,
     PreparedSubmission,
@@ -184,6 +185,20 @@ class MemoryJobs(JobStore):
         return {s: sum(j.status == s for j in self.items.values()) for s in ("queued", "grading")}
 
 
+class MemoryGradedCommits(GradedCommitStore):
+    def __init__(self) -> None:
+        self.items: dict[tuple[str, str, str], GradedCommit] = {}
+
+    def ping(self) -> bool:
+        return True
+
+    def find(self, repo: str, sha: str, fingerprint: str) -> GradedCommit | None:
+        return self.items.get((repo, sha, fingerprint))
+
+    def add(self, graded: GradedCommit) -> None:
+        self.items[(graded.repo, graded.sha, graded.fingerprint)] = graded
+
+
 class MemoryPendingScores(PendingScoreStore):
     def __init__(self) -> None:
         self.items: dict[tuple[str, str, str], PendingScore] = {}
@@ -266,7 +281,6 @@ class FakePlatform(ClassroomPlatform):
 class FakeCodeHost(CodeHost):
     def __init__(self) -> None:
         self.commits: dict[str, Commit] = {}
-        self.results: dict[tuple[str, str], str] = {}     # (sha, fingerprint) → url
         self.published: list[dict[str, Any]] = []
         self.attachments: dict[str, dict[str, bytes]] = {}
 
@@ -285,18 +299,14 @@ class FakeCodeHost(CodeHost):
     def resolve(self, repo: str, ref: str) -> str:
         return "t" * 40
 
-    def download(self, repo: str, sha: str, dest: Path) -> None:
+    def download(self, repo: str, sha: str, dest: Path, max_bytes: int | None = None) -> None:
         dest.mkdir(parents=True, exist_ok=True)
 
-    def find_result(self, submission: Submission, fingerprint: str) -> str | None:
-        return self.results.get((submission.sha, fingerprint))
-
-    def publish_result(self, submission: Submission, title: str, body: str, fingerprint: str,
+    def publish_result(self, submission: Submission, title: str, body: str,
                        stamp: str) -> PublishedResult:
         url = f"https://host/org/{submission.repo}/releases/{len(self.published) + 1}"
         self.published.append({"repo": submission.repo, "title": title, "body": body,
-                               "fingerprint": fingerprint, "stamp": stamp, "url": url})
-        self.results[(submission.sha, fingerprint)] = url
+                               "stamp": stamp, "url": url})
         return PublishedResult(url=url, handle=url)
 
     def attach(self, published: PublishedResult, name: str, data: bytes) -> None:
@@ -324,8 +334,8 @@ class FakeWorkspace(Workspace):
         return self.fingerprint
 
     @contextmanager
-    def prepare(self, submission: Submission, template: Template,
-                grader_dir: str) -> Iterator[PreparedSubmission]:
+    def prepare(self, submission: Submission, template: Template, grader_dir: str,
+                grader_files: dict[str, bytes]) -> Iterator[PreparedSubmission]:
         folder = self.root / f"{submission.repo}-{submission.sha7}"
         folder.mkdir(parents=True, exist_ok=True)
         self.prepared.append(folder)
@@ -344,9 +354,6 @@ class FakeSession(SandboxSession):
         self.commands.append(command)
         return Execution(0, "")
 
-    def copy_out(self, relative: str, dest: Path) -> None:
-        pass
-
 
 class FakeSandbox(Sandbox):
     def __init__(self) -> None:
@@ -357,7 +364,7 @@ class FakeSandbox(Sandbox):
         self.fail = False
 
     @contextmanager
-    def open(self, folder: Path) -> Iterator[SandboxSession]:
+    def open(self, folder: Path, grader_dir: str) -> Iterator[SandboxSession]:
         if self.fail:
             raise SandboxError("no sandbox")
         session = FakeSession(folder)
@@ -393,7 +400,7 @@ class FakePlugin(LanguagePlugin):
     def load_tests(self, root: Path, grader_dir: str, settings: dict[str, Any]) -> list[TestSpec]:
         return list(self.visible)
 
-    def parse_tests(self, raw: list[dict[str, Any]]) -> list[TestSpec]:
+    def parse_tests(self, raw: list[dict[str, Any]], hidden: bool = False) -> list[TestSpec]:
         tests = []
         for t in raw:
             if not t.get("name") or not t.get("run"):
@@ -403,8 +410,14 @@ class FakePlugin(LanguagePlugin):
                                   expected=t.get("expected", "")))
         return tests
 
-    def run_tests(self, tests: list[TestSpec], folder: Path,
-                  session: SandboxSession) -> GradingResult:
+    def warnings(self, visible: list[TestSpec], hidden: list[TestSpec]) -> list[str]:
+        return [f"{t.name} is risky" for t in visible if t.type == "python"]
+
+    def grader_files(self) -> dict[str, bytes]:
+        return {"harness": b"fake"}
+
+    def run_tests(self, tests: list[TestSpec], folder: Path, session: SandboxSession,
+                  grader_dir: str) -> GradingResult:
         self.ran.append(list(tests))
         for t in tests:
             session.run(t.run, t.input, t.timeout)

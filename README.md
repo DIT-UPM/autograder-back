@@ -102,9 +102,11 @@ POST /grade      {"classroom": "grupo-test", "assignment": "lab-2",
 ```
 
 - Without `students`, it grades everyone who accepted the assignment.
-- **`until`** grades the latest commit before that date: what was submitted on time.
+- **`until`** grades what the branch had at that date: what was **pushed** on time. Dates are
+  GitHub's push times, never the commits' own dates, which students can set.
 - **Repeated requests:** a commit already graded with the same tests is not graded again (the job
-  ends as `already graded`), unless `force` is set. If the tests change, it is graded again.
+  ends as `already graded`), unless `force` is set. If the tests change, it is graded again. The
+  service decides it from its own database, not from the Releases in the student's repository.
 
 Or on every push, turning watching on (it is off by default for every assignment):
 
@@ -132,9 +134,26 @@ those and, optionally, hidden tests that only it knows:
 PUT /assignments/{classroom}/{assignment}/hidden-tests      {"tests": [ ... ]}
 ```
 
-They use the same Classroom 50 format as `tests.json`, with `input` and `expected` inline. In their
-Release, students see whether each hidden test passed, but not its input, the expected output or
-their own output. Changing them makes already graded submissions be graded again.
+They use the same Classroom 50 format as `tests.json`, with `input` and `expected` inline, and run
+in a sandbox of their own, on a fresh copy of the submission. In their Release, students see
+whether each hidden test passed, but not its input, the expected output or their own output.
+Changing them makes already graded submissions be graded again.
+
+Hidden tests can be `io`, `run` or `function`, but not `python`: student code runs inside pytest
+and can change what it reports. A `function` test calls a function of the student and compares
+the value returned, outside the sandbox, so its expected value never reaches student code:
+
+```json
+{"name": "Exercise 3 · hidden case 1", "type": "function", "run": "exercise_03_temperature.py",
+ "function": "celsius_to_fahrenheit", "args": [37.5], "expected": 99.5, "tolerance": 1e-9,
+ "points": 1}
+```
+
+`args` (an array) and `kwargs` (an object) are JSON values, and so is the value returned; numbers
+may differ by `tolerance`. Visible tests can use the `function` type too, and students run them
+with `check.py`. When most of an assignment's points come from visible pytest tests, saving it
+warns: visible tests can be passed without solving the exercise, and hidden tests are what keeps
+the grade honest.
 
 ## How scores reach Classroom 50
 
@@ -166,16 +185,25 @@ Backups, restoring, moving and removing the service are documented with the depl
 
 ## Security
 
+The threat model, the invariants, every known attack with its fix and test, and the residual
+risks are in [`docs/security.md`](docs/security.md). In short:
+
 - **Sandbox containers:**
   - no network;
   - no capabilities or privilege escalation, and an unprivileged user;
-  - read-only file system except the submission folder and a 64 MB `/tmp`;
+  - read-only file system except the submission (a tmpfs of `SANDBOX_DISK`, 100 MB by default)
+    and a 64 MB `/tmp`; the grader's folder in it is read-only for the student;
   - memory, CPU and process limits;
-  - a `timeout` on each command;
+  - a `timeout` and at most 1 MiB of output on each command;
+  - hidden tests in a container of their own;
   - removed at the end. Containers left by a crash are removed when the service starts.
+- **Isolated test harness.** pytest and student functions run through the engine's harness: no
+  configuration, `conftest.py`, plugins or shadowing modules from the submission count.
 - **No Docker socket for the grader.** It talks to Docker through `docker-proxy`, which only lets
   through container and image operations, on an internal network with no way out.
-- **Safe download.** Tarballs are extracted with the `tarfile` `data` filter and without links.
+- **Safe download.** Repositories larger than `SUBMISSION_MAX_MB` (50 by default) are refused
+  before downloading; tarballs are extracted with the `tarfile` `data` filter, without links, and
+  only if they fit in that size.
 - **Untouchable tests.** The `.grader/` folder and the assignment's `protected` files are always
   taken from the template. Whatever the student changes there does not count.
 - **Secrets** (GitHub token, API token, database password) are only in `.env`, never in the
@@ -184,8 +212,6 @@ Backups, restoring, moving and removing the service are documented with the depl
 ## Known limitations
 
 - **Individual assignments only.** Group assignments are rejected.
-- **The submission date is the commit date.** Students can fake it. For a strict deadline, grade
-  with `until` right when it closes.
 - **The Release can be deleted.** The student can delete it in their repository. The score that
   counts is the one in `scores.json`.
 - **Watch failures.** If grading a push fails (for example, GitHub does not respond), it is not

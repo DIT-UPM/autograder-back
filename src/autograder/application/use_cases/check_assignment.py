@@ -50,10 +50,11 @@ class CheckAssignment:
         try:
             tmpl = self.workspace.template(candidate)
             visible = self.plugin.load_tests(tmpl.dir, candidate.grader_dir, tmpl.settings)
-            extra = self.plugin.parse_tests(hidden) if hidden else []
+            extra = self.plugin.parse_tests(hidden, hidden=True) if hidden else []
         except (ExternalServiceError, TemplateConfigError, InvalidTests) as exc:
             raise AssignmentNotGradable(f"the template's tests could not be loaded: {exc}",
                                         classroom=classroom, assignment=slug) from None
+        warnings += self.plugin.warnings(visible, extra)
         total = sum(t.points for t in visible) + sum(t.points for t in extra)
         if declared.max_points is not None and declared.max_points != total:
             warnings.append(f"Classroom 50 expects {declared.max_points} points but the tests add "

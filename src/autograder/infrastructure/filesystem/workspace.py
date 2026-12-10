@@ -74,8 +74,10 @@ def prepare_folder(student_code: Path, template: Template, grader_dir: str) -> l
 
 
 class LocalWorkspace(Workspace):
-    def __init__(self, work_dir: Path, code_host: CodeHost, template_ttl: float = 300.0) -> None:
+    def __init__(self, work_dir: Path, code_host: CodeHost, template_ttl: float = 300.0,
+                 max_bytes: int | None = None) -> None:
         self.work_dir = Path(work_dir)
+        self.max_bytes = max_bytes       # of each repository, compressed and extracted
         self.code_host = code_host
         self.template_ttl = template_ttl
         self._templates: dict[tuple[str, str], tuple[float, Template]] = {}
@@ -97,7 +99,7 @@ class LocalWorkspace(Workspace):
             if not folder.is_dir():
                 temporary = folder.with_name(folder.name + ".tmp")
                 shutil.rmtree(temporary, ignore_errors=True)
-                self.code_host.download(assignment.template, sha, temporary)
+                self.code_host.download(assignment.template, sha, temporary, self.max_bytes)
                 temporary.rename(folder)
             t = Template(repo=assignment.template, sha=sha, dir=folder,
                          settings=read_settings(folder / assignment.grader_dir))
@@ -108,14 +110,16 @@ class LocalWorkspace(Workspace):
         return folder_fingerprint(template.dir / grader_dir)
 
     @contextmanager
-    def prepare(self, submission: Submission, template: Template,
-                grader_dir: str) -> Iterator[PreparedSubmission]:
+    def prepare(self, submission: Submission, template: Template, grader_dir: str,
+                grader_files: dict[str, bytes]) -> Iterator[PreparedSubmission]:
         folder = (self.work_dir / "submissions"
                   / f"{submission.repo}-{submission.sha7}-{uuid.uuid4().hex[:6]}")
         try:
             self.code_host.download(f"{submission.commit.owner}/{submission.repo}",
-                                    submission.sha, folder)
+                                    submission.sha, folder, self.max_bytes)
             restored = prepare_folder(folder, template, grader_dir)
+            for name, data in grader_files.items():
+                (folder / grader_dir / name).write_bytes(data)
             yield PreparedSubmission(folder=folder, restored=restored)
         finally:
             shutil.rmtree(folder, ignore_errors=True)

@@ -11,29 +11,33 @@ In VS Code you can also use Terminal → Run Task… → "Comprobar mis ejercici
 These are the same tests the course grader runs when you submit.
 Do not change anything in the .grader folder: the grader always uses the original version.
 """
+from __future__ import annotations
+
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / ".grader"))
 
-import engine  # noqa: E402
+import engine  # type: ignore[import-not-found,unused-ignore]  # noqa: E402  (.grader/engine.py)
 
 GREEN, RED, GREY, RESET = "\033[32m", "\033[31m", "\033[90m", "\033[0m"
 if not sys.stdout.isatty():
     GREEN = RED = GREY = RESET = ""
 
 
-def read_config() -> dict:
+def read_config() -> dict[str, Any]:
     try:
         import tomllib
     except ModuleNotFoundError:  # Python older than 3.11
         return {"tests": "tests.json"}
     with open(ROOT / ".grader" / "assignment.toml", "rb") as f:
-        return tomllib.load(f).get("assignment", {})
+        config: dict[str, Any] = tomllib.load(f).get("assignment", {})
+    return config
 
 
-def select(tests: list, pattern: str) -> list:
+def select(tests: list[engine.TestSpec], pattern: str) -> list[engine.TestSpec]:
     if not pattern:
         return tests
     if pattern.isdigit():
@@ -45,7 +49,7 @@ def select(tests: list, pattern: str) -> list:
     return [t for t in tests if pattern in t.name.lower() or pattern in t.run.lower()]
 
 
-def show(r: "engine.TestResult") -> None:
+def show(r: engine.TestResult) -> None:
     if r.passed:
         print(f"{GREEN}✔{RESET} {r.name}")
         return
@@ -63,6 +67,12 @@ def show(r: "engine.TestResult") -> None:
             print(f"{GREY}  Expected output:{RESET}")
             for line in r.expected.split("\n"):
                 print(f"    {line}")
+    if r.type == "function":
+        print(f"{GREY}  Call:{RESET}     {r.input}")
+        margin = f" ({r.comparison})" if r.comparison else ""
+        print(f"{GREY}  Expected:{RESET} {r.expected}{margin}")
+        if r.returned:
+            print(f"{GREY}  Returned:{RESET} {r.returned}")
     if r.error.strip():
         print(f"{GREY}  Program error:{RESET}")
         for line in r.error.strip().split("\n")[-6:]:

@@ -63,7 +63,10 @@ def test_hidden_tests_run_but_are_not_shown(world):
     world.plugin.outputs = {"hidden 1": "SECRET-OUTPUT"}
     summary = world.services.grade_submission.execute(assignment, "ana")
 
-    assert [t.name for t in world.plugin.ran[0]] == ["visible 1", "visible 2", "hidden 1"]
+    assert [[t.name for t in group] for group in world.plugin.ran] == [
+        ["visible 1", "visible 2"], ["hidden 1"]]
+    # Each group in a sandbox of its own (V5).
+    assert len(world.sandbox.sessions) == 2 and world.sandbox.closed == world.sandbox.sessions
     assert summary["max_points"] == 4
     body = world.code_host.published[0]["body"]
     assert f"hidden 1</b>: {HIDDEN_DETAIL}" in body
@@ -123,3 +126,14 @@ def test_dry_grading_publishes_nothing(world):
     summary = world.services.grade_submission.execute(assignment, "ana", publish_result=False)
     assert summary["points"] == 3
     assert world.code_host.published == [] and world.pending.count() == 0
+
+
+def test_already_graded_comes_from_the_graders_own_record(world):
+    assignment = world.configure(publish_release=False)          # no Release to look at
+    world.code_host.push("room-lab-ana")
+    world.services.grade_submission.execute(assignment, "ana")
+    again = world.services.grade_submission.execute(assignment, "ana")
+    assert again["status"] == "already graded" and again["points"] == 2
+    assert again["release"] is None
+    [record] = world.graded.items.values()
+    assert (record.repo, record.username, record.points) == ("org/room-lab-ana", "ana", 2)

@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 class FakeGitHub:
     def __init__(self, org: str) -> None:
         self.org = org
-        self.repos: dict = {}        # name -> {"commits": [...], "pushed_at": str}
+        self.repos: dict = {}        # name -> {"commits": [...], "pushed_at": str, "pushes": [...]}
         self.releases: dict = {}     # name -> [release]
         self.assets: dict = {}       # release id -> {name: bytes}
         self.files: dict = {}        # (repo, path) -> (bytes, sha)
@@ -36,12 +36,27 @@ class FakeGitHub:
 
     # ─── Setting up data ─────────────────────────────────────────────────────
 
-    def commit(self, repo: str, files: dict, date: str) -> str:
-        r = self.repos.setdefault(repo, {"commits": [], "pushed_at": date})
+    def commit(self, repo: str, files: dict, date: str, pushed_at: str | None = None) -> str:
+        """A commit with committer date `date` (which the student controls), pushed to `main` at
+        `pushed_at` (server time; `date` if not given)."""
+        pushed_at = pushed_at or date
+        r = self.repos.setdefault(repo, {"commits": [], "pushed_at": pushed_at, "pushes": [],
+                                         "size": None})
         sha = hashlib.sha1(f"{repo}{date}{sorted(files.items())}".encode()).hexdigest()
         r["commits"].insert(0, {"sha": sha, "date": date, "files": dict(files)})
-        r["pushed_at"] = date
+        r["pushed_at"] = pushed_at
+        before = r["pushes"][0]["after"] if r["pushes"] else "0" * 40
+        r["pushes"].insert(0, {"activity_type": "push" if r["pushes"] else "branch_creation",
+                               "ref": "refs/heads/main", "before": before, "after": sha,
+                               "timestamp": pushed_at})
         return sha
+
+    def size_kb(self, repo: str) -> int:
+        """What GitHub reports as the repository size (KB), unless a test set it."""
+        r = self.repos[repo]
+        if r["size"] is not None:
+            return int(r["size"])
+        return sum(len(d) for d in r["commits"][0]["files"].values()) // 1024 + 1
 
     def put_file(self, repo: str, path: str, content: str) -> None:
         data = content.encode()
@@ -128,7 +143,12 @@ class FakeGitHub:
                     return self._json(404, {"message": "Not Found"})
                 commits = gh.repos[repo]["commits"]
                 if rest == "":
-                    return self._json(200, {"name": repo, "default_branch": "main"})
+                    return self._json(200, {"name": repo, "default_branch": "main",
+                                            "size": gh.size_kb(repo)})
+                if rest == "/activity":
+                    pushes = [p for p in gh.repos[repo]["pushes"]
+                              if not q.get("ref") or p["ref"] == q["ref"]]
+                    return self._json(200, pushes[:int(q.get("per_page", 30))])
                 if rest == "/commits":
                     selected = [c for c in commits if not q.get("until") or c["date"] <= q["until"]]
                     return self._json(200, [{"sha": c["sha"], "commit": {"committer": {
