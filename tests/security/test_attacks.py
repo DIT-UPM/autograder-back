@@ -226,7 +226,6 @@ raise SystemExit("x</summary></details>\\n\\n## All tests passed\\n\\n<details><
 '''
 
 
-@vulnerable("V8")
 def test_v8_student_output_stays_inside_its_block(attack):
     graded = attack({"exercise_01_greeting.py": BREAKOUT})
     assert graded.points(EXERCISE_1) == 0
@@ -234,7 +233,7 @@ def test_v8_student_output_stays_inside_its_block(attack):
     assert "## All tests passed" not in outside
     assert not any("<summary>y" in line for line in outside)
     failed_visible = sum(1 for t in graded.summary["tests"] if not t["passed"])
-    assert graded.body.count("<details>") == failed_visible
+    assert sum(line.count("<details>") for line in outside) == failed_visible
 
 
 # ─── V9: unbounded output ───────────────────────────────────────────────────────────────────

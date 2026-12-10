@@ -58,3 +58,16 @@ def test_function_failures_show_the_call_and_both_values():
     for text in ("Call:", "half(3)", "Expected value:", "1.5", "Value returned:",
                  "(numbers may differ by up to 1e-09)"):
         assert text in body
+
+
+def test_fences_are_longer_than_any_backtick_run():
+    result = GradingResult([outcome("a", False, expected="x", output="``````\n## fake")])
+    body = messages.release_body(SUBMISSION, TEMPLATE, result, [], frozenset(), "1")
+    assert "```````text\n``````\n## fake\n```````" in body
+
+
+def test_names_and_reasons_are_escaped():
+    result = GradingResult([outcome("a|b", False, reason="error: </summary>\n<img src=x>")])
+    body = messages.release_body(SUBMISSION, TEMPLATE, result, [], frozenset(), "1")
+    assert "| a\\|b |" in body
+    assert "error: &lt;/summary&gt; &lt;img src=x&gt;</summary>" in body

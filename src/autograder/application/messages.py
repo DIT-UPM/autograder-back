@@ -3,6 +3,9 @@
 now; keep all student-facing strings here so that they can be translated in one place."""
 from __future__ import annotations
 
+import html
+import re
+
 from ..domain.grading import GradingResult
 from ..domain.submission import Submission, Template
 
@@ -46,9 +49,21 @@ def _truncate(text: str, limit: int = BLOCK_LIMIT) -> str:
 
 
 def _block(text: str) -> str:
+    """A code block whose fence is longer than any run of backticks in the text, so that nothing
+    in it (student output) can close it and be rendered as part of the report."""
     text = _truncate(text)
-    fence = "````" if "```" in text else "```"
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
     return f"{fence}text\n{text}\n{fence}"
+
+
+def _inline(text: str) -> str:
+    """Text on one line of HTML (a test name, a reason with the student's last error line)."""
+    return html.escape(" ".join(text.split()))
+
+
+def _cell(text: str) -> str:
+    return _inline(text).replace("|", "\\|")
 
 
 def release_body(submission: Submission, template: Template, result: GradingResult,
@@ -62,15 +77,16 @@ def release_body(submission: Submission, template: Template, result: GradingResu
              "", *TABLE_HEADER]
     for t in result.tests:
         mark = "✅" if t.passed else "❌"
-        lines.append(f"| {mark} | {t.name} | {t.points}/{t.max_points} |")
+        lines.append(f"| {mark} | {_cell(t.name)} | {t.points}/{t.max_points} |")
     failures = [t for t in result.tests if not t.passed]
     if failures:
         lines += ["", WHAT_FAILED, "", RUN_AGAIN]
         for t in failures:
             if t.name in hidden:
-                lines += ["", f"<b>{t.name}</b>: {HIDDEN_DETAIL}."]
+                lines += ["", f"<b>{_inline(t.name)}</b>: {HIDDEN_DETAIL}."]
                 continue
-            lines += ["", "<details>", f"<summary><b>{t.name}</b>: {t.reason}</summary>", ""]
+            lines += ["", "<details>",
+                      f"<summary><b>{_inline(t.name)}</b>: {_inline(t.reason)}</summary>", ""]
             if t.type == "io":
                 if t.input:
                     lines += [TYPED_INPUT, "", _block(t.input), ""]
