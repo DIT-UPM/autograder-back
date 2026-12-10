@@ -24,6 +24,7 @@ class Commit:
     branch: str
     url: str           # web page of the commit
     review_url: str    # web page with everything the student changed
+    date_source: str = "push"   # "push": the code host's push time; "commit": the commit's own
 
 
 @dataclass(frozen=True)

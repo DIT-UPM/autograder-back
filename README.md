@@ -103,7 +103,8 @@ POST /grade      {"classroom": "grupo-test", "assignment": "lab-2",
 
 - Without `students`, it grades everyone who accepted the assignment.
 - **`until`** grades what the branch had at that date: what was **pushed** on time. Dates are
-  GitHub's push times, never the commits' own dates, which students can set.
+  GitHub's push times, not the commits' own dates, which students can set. Only if GitHub has no
+  push event at all for a repository, its commit dates are used (`date_source: commit`).
 - **Repeated requests:** a commit already graded with the same tests is not graded again (the job
   ends as `already graded`), unless `force` is set. If the tests change, it is graded again. The
   service decides it from its own database, not from the Releases in the student's repository.

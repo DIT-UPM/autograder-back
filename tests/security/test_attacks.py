@@ -295,3 +295,15 @@ def test_v10_an_archive_that_expands_too_much_is_refused(attack, env):
     with pytest.raises(AppError) as error:
         attack({"big.bin": b"\0" * (6 * 1024 * 1024)})   # compresses to a few KB
     assert error.value.code == "submission_too_large"
+
+
+def test_v7_without_push_times_the_commit_date_is_used(attack, env):
+    gh, ctx, _ = env
+    attack(date="2026-11-02T10:00:00Z")
+    late = attack(solved=SOLVED, date="2026-11-04T10:00:00Z", pushed_at="2026-11-07T08:00:00Z")
+    assert late.summary["date_source"] == "push"
+    gh.repos[f"{CLASSROOM}-{ASSIGNMENT}-eve"]["pushes"] = []   # GitHub no longer has them
+    again = ctx.services.grade_submission.execute(
+        ctx.assignments.get(CLASSROOM, ASSIGNMENT), "eve", force=True)
+    assert again["date_source"] == "commit" and again["date"] == "2026-11-04T10:00:00Z"
+    assert again["late"] is False
