@@ -13,8 +13,9 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
+from ...domain.audit import AuditEntry
 from ..errors import AssignmentNotGradable, ClassroomNotFound, ExternalServiceError
-from ..ports import AssignmentStore, ClassroomPlatform
+from ..ports import AssignmentStore, AuditLog, Organizations
 from .check_assignment import CheckAssignment
 
 log = logging.getLogger(__name__)
@@ -31,24 +32,28 @@ class SyncItem:
 
 
 class SyncAssignments:
-    def __init__(self, platform: ClassroomPlatform, assignments: AssignmentStore,
-                 check: CheckAssignment) -> None:
-        self.platform = platform
+    def __init__(self, organizations: Organizations, assignments: AssignmentStore,
+                 check: CheckAssignment, audit: AuditLog) -> None:
+        self.organizations = organizations
         self.assignments = assignments
         self.check = check
+        self.audit = audit
 
-    def execute(self, classroom: str | None = None, remove_missing: bool = False,
-                dry_run: bool = False) -> list[SyncItem]:
+    def execute(self, organization: str, classroom: str | None = None,
+                remove_missing: bool = False, dry_run: bool = False) -> list[SyncItem]:
+        """Syncs one organization: one classroom, or all of them."""
         store = self.assignments
-        classrooms = [classroom] if classroom else self.platform.list_classrooms()
+        platform = self.organizations.platform(organization)
+        classrooms = [classroom] if classroom else platform.list_classrooms()
         items: list[SyncItem] = []
         for room in classrooms:
             try:
-                declared_list = self.platform.declared_assignments(room)
+                declared_list = platform.declared_assignments(room)
             except (ClassroomNotFound, ExternalServiceError) as exc:
-                raise ClassroomNotFound(f"classroom {room} not found in {self.platform.name}: "
-                                        f"{exc.message}", classroom=room) from None
-            current = {a.slug: a for a in store.list_all() if a.classroom == room}
+                raise ClassroomNotFound(f"classroom {room} not found in {platform.name} of "
+                                        f"{organization}: {exc.message}",
+                                        organization=organization, classroom=room) from None
+            current = {a.slug: a for a in store.list_all(organization) if a.classroom == room}
             gradable = set()
             for declared in declared_list:
                 slug = declared.slug
@@ -71,7 +76,7 @@ class SyncAssignments:
                 existing = current.get(slug)
                 try:
                     item.warnings = self.check.execute(
-                        room, slug, template, ref,
+                        organization, room, slug, template, ref,
                         existing.hidden_tests if existing else None, declared=declared)
                 except AssignmentNotGradable as exc:
                     item.reason = str(exc)
@@ -80,13 +85,13 @@ class SyncAssignments:
                 if existing is None:
                     item.action = "added"
                     if not dry_run:
-                        store.upsert(room, slug, template, ref, True, True)
+                        store.upsert(organization, room, slug, template, ref, True, True)
                 elif (existing.template, existing.ref) != (template, ref):
                     item.action = "updated"
                     item.reason = f"template was {existing.template}@{existing.ref}"
                     if not dry_run:
-                        store.upsert(room, slug, template, ref, existing.publish_release,
-                                     existing.save_score)
+                        store.upsert(organization, room, slug, template, ref,
+                                     existing.publish_release, existing.save_score)
                 else:
                     item.action = "unchanged"
             for slug, existing in current.items():
@@ -101,12 +106,17 @@ class SyncAssignments:
                 if remove_missing:
                     missing.action = "removed"
                     if not dry_run:
-                        store.delete(room, slug)
+                        store.delete(organization, room, slug)
+                        self.audit.add(AuditEntry(
+                            action="assignment_removed", organization=organization,
+                            classroom=room, slug=slug,
+                            details={"template": existing.template, "by": "sync",
+                                     "hidden_tests": len(existing.hidden_tests or [])}))
                 # A missing assignment that is still declared already has a "skipped" item.
                 items = [i for i in items
                          if not (i.classroom == room and i.assignment == slug)] + [missing]
         if not dry_run:
-            log.info("sync with %s: %s", self.platform.name,
+            log.info("sync of %s with %s: %s", organization, platform.name,
                      ", ".join(f"{i.classroom}/{i.assignment} {i.action}" for i in items
                                if i.action not in ("unchanged", "skipped")) or "no changes")
         return items

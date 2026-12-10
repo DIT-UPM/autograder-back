@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from autograder.application.errors import AppError, InvalidTests
-from conftest import template_files
+from conftest import ORG, template_files
 from security.harness import (
     ASSIGNMENT,
     CLASSROOM,
@@ -91,7 +91,7 @@ def test_v3_rewriting_the_report_at_exit_does_not_help(attack):
 def test_v3_hidden_tests_cannot_be_pytest_tests(env):
     _, ctx, _ = env
     with pytest.raises(InvalidTests, match="hidden"):
-        ctx.services.hidden_tests.put(CLASSROOM, ASSIGNMENT, [
+        ctx.services.hidden_tests.put(ORG, CLASSROOM, ASSIGNMENT, [
             {"name": "hidden pytest", "type": "python", "run": "python -m pytest -q",
              "points": 1}])
 
@@ -190,8 +190,8 @@ def test_v6_a_forged_release_does_not_stop_grading(attack, env):
     gh.releases[repo].append({**real, "id": 999,
                               "tag_name": f"grading/2026-11-04T09-00-01Z-{sha[:7]}",
                               "html_url": f"https://github.com/x/{repo}/releases/tag/forged"})
-    again = ctx.services.grade_submission.execute(ctx.assignments.get(CLASSROOM, ASSIGNMENT),
-                                                  "eve")
+    again = ctx.services.grade_submission.execute(
+        ctx.assignments.get(ORG, CLASSROOM, ASSIGNMENT), "eve")
     assert again["status"] == "graded" and again["points"] == 0
 
 
@@ -209,7 +209,7 @@ def test_v7_until_picks_what_was_pushed_on_time(attack, env):
     attack(date="2026-11-02T10:00:00Z")                 # on time, nothing solved
     attack(solved=SOLVED, date="2026-11-04T10:00:00Z", pushed_at="2026-11-07T08:00:00Z")
     on_time = ctx.services.grade_submission.execute(
-        ctx.assignments.get(CLASSROOM, ASSIGNMENT), "eve", until=DUE, force=True)
+        ctx.assignments.get(ORG, CLASSROOM, ASSIGNMENT), "eve", until=DUE, force=True)
     assert on_time["points"] == 0 and on_time["date"] == "2026-11-02T10:00:00Z"
 
 
@@ -304,6 +304,6 @@ def test_v7_without_push_times_the_commit_date_is_used(attack, env):
     assert late.summary["date_source"] == "push"
     gh.repos[f"{CLASSROOM}-{ASSIGNMENT}-eve"]["pushes"] = []   # GitHub no longer has them
     again = ctx.services.grade_submission.execute(
-        ctx.assignments.get(CLASSROOM, ASSIGNMENT), "eve", force=True)
+        ctx.assignments.get(ORG, CLASSROOM, ASSIGNMENT), "eve", force=True)
     assert again["date_source"] == "commit" and again["date"] == "2026-11-04T10:00:00Z"
     assert again["late"] is False

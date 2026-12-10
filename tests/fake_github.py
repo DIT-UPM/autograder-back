@@ -3,6 +3,10 @@
 
 It keeps repositories in memory ({name: {"commits": [{sha, date, files: {path: bytes}}], ...}})
 and records every commit, Release and write so that the tests can check what was done.
+
+It serves several organizations, each with its own token: a request with another organization's
+token gets 404, as GitHub answers for a repository the token cannot see. The first organization
+is the `FakeGitHub` itself; `add_org` adds more.
 """
 from __future__ import annotations
 
@@ -17,22 +21,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-class FakeGitHub:
-    def __init__(self, org: str) -> None:
+class FakeOrg:
+    """One organization's data."""
+
+    def __init__(self, org: str, token: str | None = None) -> None:
         self.org = org
+        self.token = token           # None: any token works
         self.repos: dict = {}        # name -> {"commits": [...], "pushed_at": str, "pushes": [...]}
         self.releases: dict = {}     # name -> [release]
-        self.assets: dict = {}       # release id -> {name: bytes}
         self.files: dict = {}        # (repo, path) -> (bytes, sha)
         self.content_commits: list = []   # commit messages in the contents API
-        self.requests: list = []
-        self._id = 0
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
-        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-
-    def close(self) -> None:
-        self.server.shutdown()
 
     # ─── Setting up data ─────────────────────────────────────────────────────
 
@@ -65,10 +63,6 @@ class FakeGitHub:
     def read(self, repo: str, path: str) -> str:
         return self.files[(repo, path)][0].decode()
 
-    def _new_id(self) -> int:
-        self._id += 1
-        return self._id
-
     def _tarball(self, repo: str, ref: str) -> bytes:
         commits = self.repos[repo]["commits"]
         c = next(c for c in commits if c["sha"] == ref or ref in ("main", "HEAD"))
@@ -81,10 +75,35 @@ class FakeGitHub:
                 tar.addfile(info, io.BytesIO(data))
         return buf.getvalue()
 
+
+
+class FakeGitHub(FakeOrg):
+    def __init__(self, org: str, token: str | None = None) -> None:
+        super().__init__(org, token)
+        self.orgs: dict[str, FakeOrg] = {org.lower(): self}
+        self.assets: dict = {}       # release id -> {name: bytes}
+        self.requests: list = []     # (method, path)
+        self.tokens_used: list = []  # (organization, token) of each request to an organization
+        self._id = 0
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def add_org(self, org: str, token: str | None = None) -> FakeOrg:
+        self.orgs[org.lower()] = FakeOrg(org, token)
+        return self.orgs[org.lower()]
+
+    def close(self) -> None:
+        self.server.shutdown()
+
+    def _new_id(self) -> int:
+        self._id += 1
+        return self._id
+
     # ─── Server ──────────────────────────────────────────────────────────────
 
     def _handler(self):
-        gh = self
+        fake = self
 
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a):
@@ -104,10 +123,25 @@ class FakeGitHub:
                 n = int(self.headers.get("Content-Length", 0))
                 return self.rfile.read(n)
 
+            def _org(self, path):
+                """The organization a path is about, if the request's token can see it."""
+                m = re.match(r"/(?:orgs|repos)/([^/]+)", path)
+                gh = fake.orgs.get(m.group(1).lower()) if m else None
+                if gh is None:
+                    return None
+                token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+                fake.tokens_used.append((gh.org, token))
+                if gh.token is not None and token != gh.token:
+                    return None
+                return gh
+
             def do_GET(self):
                 u = urlparse(self.path)
                 q = {k: v[0] for k, v in parse_qs(u.query).items()}
-                gh.requests.append(("GET", u.path))
+                fake.requests.append(("GET", u.path))
+                gh = self._org(u.path)
+                if gh is None:
+                    return self._json(404, {"message": "Not Found"})
                 org = gh.org
                 if u.path == f"/orgs/{org}/repos":
                     repos = sorted(gh.repos.items(), key=lambda kv: kv[1]["pushed_at"],
@@ -116,7 +150,7 @@ class FakeGitHub:
                     chunk = repos[(page - 1) * per_page: page * per_page]
                     headers = {}
                     if page * per_page < len(repos):
-                        following = f"{gh.url}{u.path}?per_page={per_page}&page={page + 1}"
+                        following = f"{fake.url}{u.path}?per_page={per_page}&page={page + 1}"
                         headers["Link"] = f'<{following}>; rel="next"'
                     return self._json(200, [{"name": n, "pushed_at": r["pushed_at"]}
                                             for n, r in chunk], headers)
@@ -167,7 +201,10 @@ class FakeGitHub:
 
             def do_PUT(self):
                 u = urlparse(self.path)
-                gh.requests.append(("PUT", u.path))
+                fake.requests.append(("PUT", u.path))
+                gh = self._org(u.path)
+                if gh is None:
+                    return self._json(404, {"message": "Not Found"})
                 m = re.fullmatch(rf"/repos/{gh.org}/([^/]+)/contents/(.+)", u.path)
                 data = json.loads(self._body())
                 repo, path = m.group(1), m.group(2)
@@ -180,23 +217,26 @@ class FakeGitHub:
 
             def do_POST(self):
                 u = urlparse(self.path)
-                gh.requests.append(("POST", u.path))
+                fake.requests.append(("POST", u.path))
+                m = re.fullmatch(r"/uploads/(\d+)", u.path)
+                if m:
+                    name = parse_qs(u.query)["name"][0]
+                    fake.assets.setdefault(int(m.group(1)), {})[name] = self._body()
+                    return self._json(201, {"name": name})
+                gh = self._org(u.path)
+                if gh is None:
+                    return self._json(404, {"message": "Not Found"})
                 m = re.fullmatch(rf"/repos/{gh.org}/([^/]+)/releases", u.path)
                 if m:
                     data = json.loads(self._body())
-                    ident = gh._new_id()
+                    ident = fake._new_id()
                     rel = {"id": ident, "tag_name": data["tag_name"], "name": data["name"],
                            "body": data["body"], "target_commitish": data["target_commitish"],
                            "html_url": f"https://github.com/{gh.org}/{m.group(1)}/releases/tag/"
                                        f"{data['tag_name']}",
-                           "upload_url": f"{gh.url}/uploads/{ident}{{?name,label}}"}
+                           "upload_url": f"{fake.url}/uploads/{ident}{{?name,label}}"}
                     gh.releases.setdefault(m.group(1), []).append(rel)
                     return self._json(201, rel)
-                m = re.fullmatch(r"/uploads/(\d+)", u.path)
-                if m:
-                    name = parse_qs(u.query)["name"][0]
-                    gh.assets.setdefault(int(m.group(1)), {})[name] = self._body()
-                    return self._json(201, {"name": name})
                 return self._json(404, {"message": "Not Found"})
 
         return H

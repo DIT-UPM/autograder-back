@@ -20,24 +20,24 @@ class ProcessNextJob:
 
     def execute(self) -> bool:
         """Grades the next queued job. Returns False if the queue was empty. A failing
-        submission marks its job as failed; it never raises."""
+        submission (or organization) marks its job as failed; it never raises."""
         job = self.jobs.claim()
         if job is None:
             return False
+        where = f"{job.organization}/{job.classroom}/{job.slug}"
         try:
-            assignment = self.assignments.get(job.classroom, job.slug)
+            assignment = self.assignments.get(job.organization, job.classroom, job.slug)
             if assignment is None:
                 raise AssignmentNotConfigured(
-                    f"assignment {job.classroom}/{job.slug} no longer exists",
+                    f"assignment {where} no longer exists", organization=job.organization,
                     classroom=job.classroom, assignment=job.slug)
             summary = self.grade.execute(assignment, job.username, until=job.until,
                                          force=job.force)
             self.jobs.finish(job.id, summary)
-            log.info("%s/%s %s: %s %s", job.classroom, job.slug, job.username,
-                     summary.get("status"),
+            log.info("%s %s: %s %s", where, job.username, summary.get("status"),
                      f"{summary.get('points')}/{summary.get('max_points')}"
                      if "points" in summary else "")
         except Exception as exc:  # a failing submission never stops the service
-            log.exception("failure grading %s", job.username)
+            log.exception("failure grading %s %s", where, job.username)
             self.jobs.fail(job.id, str(exc) or type(exc).__name__)
         return True

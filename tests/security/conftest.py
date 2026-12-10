@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from conftest import SOLUTION, template_files
+from conftest import ORG, SOLUTION, template_files
 from security.harness import ASSIGNMENT, CLASSROOM, Graded
 
 
@@ -28,8 +28,8 @@ def attack(env):
         repo = f"{CLASSROOM}-{ASSIGNMENT}-{user}"
         gh.commit(repo, tree, date, pushed_at=pushed_at)
         if hidden is not None:
-            ctx.services.hidden_tests.put(CLASSROOM, ASSIGNMENT, hidden)
-        current = ctx.assignments.get(CLASSROOM, ASSIGNMENT)
+            ctx.services.hidden_tests.put(ORG, CLASSROOM, ASSIGNMENT, hidden)
+        current = ctx.assignments.get(ORG, CLASSROOM, ASSIGNMENT)
         summary = ctx.services.grade_submission.execute(current, user, **execute)
         releases = gh.releases.get(repo, [])
         return Graded(summary, releases[-1]["body"] if releases else "")

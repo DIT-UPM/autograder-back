@@ -20,8 +20,9 @@ They do not have: write access to the template, the `classroom50` repository or 
 database; network access from the sandbox; the grader's tokens.
 
 Out of scope here: the teachers (trusted), GitHub and Docker themselves, and the host's operating
-system. The two attacks on the deployment's credentials and permissions (V11, V12) are handled
-in Phase 3.
+system. Each teacher or teaching team runs their own deployment, so whoever can log in to it is
+trusted with every organization it serves; there are no per-user roles. The deployment's
+credentials (GitHub tokens, administrator secret) are protected as V11 and V12 describe.
 
 ## Invariants
 
@@ -79,8 +80,8 @@ No change may weaken these. Each points to its tests (see the map below).
 | V9 | A program prints gigabytes, captured whole in the grader's memory | Output streamed and capped at 1 MiB per stream; the command is stopped | `test_v9_*`, `docker/test_v9_*` |
 | V10 | A huge repository, archive or file fills the host's disk | Repository size checked before downloading, archive capped before extracting, `/submission` on a size-limited tmpfs | `test_v10_*`, `docker/test_v10_*` |
 | V13 | A program run by an earlier test rewrites `.grader/`, so a later pytest test runs the student's tests | The grader's folder is a root-owned tmpfs, read-only for the student user | `docker/test_v13_*` |
-| V11 | One personal token with access to the whole organization | GitHub App | Phase 3 |
-| V12 | One API token for everyone, no per-teacher permissions | GitHub login and per-classroom roles | Phase 3 |
+| V11 | One personal token reaches every organization and repository of its owner; a token could leak through logs, errors or the API | One fine-grained token per organization, with only Contents and Metadata; each organization is reached only with its own token. Tokens live only in `.env`: they are left out of the settings' `repr` and never reach the database, logs, errors or API responses | `integration/test_organizations.py::test_both_organizations_are_graded_apart_each_with_its_own_token`, `::test_an_organization_whose_token_fails_does_not_stop_the_other`, `unit/test_settings.py::test_secrets_are_not_in_repr` |
+| V12 | A front end keeps the administrator secret in the browser, where a script or another site can use it | The secret is exchanged once for a session: a random value in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie, stored only as a hash and expiring after `SESSION_HOURS`. Changes with the cookie need `X-Requested-With: autograder`, which another site cannot send. 5 wrong secrets in 15 minutes lock that address out for the rest of the window, counted in the database | `api/test_api.py::test_login_gives_a_session_cookie_that_replaces_the_secret`, `::test_wrong_secrets_are_limited`, `unit/use_cases/test_access.py` |
 
 The tests are in `autograder-back/tests/security/`; those in `docker/` need Docker and the
 sandbox image (`SANDBOX_TEST_IMAGE`, marker `docker`).
@@ -95,7 +96,7 @@ sandbox image (`SANDBOX_TEST_IMAGE`, marker `docker`).
 | 4. Hidden tests are never revealed | `unit/use_cases/test_grade_submission.py::test_hidden_tests_run_but_are_not_shown`, `integration/test_persistence.py::test_hidden_tests_count_but_are_not_shown`, `security/test_v5_*` |
 | 5. The state of record is the database | `security/test_v6_*`, `security/test_v7_*` |
 | 6. Student code runs only in the bounded sandbox | `security/test_principles.py::test_6_*`, `security/test_v9_*`, `security/test_v10_*`, `security/docker/test_v9_*`, `security/docker/test_v10_*` |
-| 7. No secrets in repositories | `security/test_principles.py::test_7_no_secrets_in_the_repository` |
+| 7. No secrets in repositories | `security/test_principles.py::test_7_no_secrets_in_the_repository`; tokens out of logs and responses: the V11 tests |
 
 ## Residual risks
 
@@ -121,6 +122,17 @@ sandbox image (`SANDBOX_TEST_IMAGE`, marker `docker`).
   the commit's own date, which the student can set. It logs a warning and marks the result with
   `date_source: commit`, so those grades can be reviewed. Any push, even a force push, adds an
   event, so a student cannot trigger this fallback by pushing.
+- **The administrator secret opens everything.** Anyone with `GRADER_API_TOKEN` (or a session
+  from it) manages every organization of the deployment, by design. Keep it long and random, and
+  change it if it may have leaked: existing sessions end when they expire.
+- **Failed logins are counted per address.** Behind a reverse proxy every request comes from the
+  proxy's address, so the lock-out applies to everyone at once: someone guessing can keep the web
+  login locked, but cannot get in. Automation with the bearer token is not affected.
+- **Tokens are the teacher's own.** A fine-grained token acts with its owner's access to the
+  organization, and it expires: grading and saving stop for that organization until it is
+  renewed (the others go on). `GET /organizations` and `GET /health` show it.
+- **Sensitive actions are logged, not prevented.** The audit log records hidden test changes,
+  removals and forced grading, with when; with a single administrator it cannot say who.
 - **Releases and tags are the student's to change.** They are only a report: the grade is in the
   database and in Classroom 50's `scores.json`, which students cannot write.
 

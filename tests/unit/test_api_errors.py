@@ -5,33 +5,41 @@ from fastapi.testclient import TestClient
 
 from autograder.api.app import create_api
 from autograder.application.errors import ExternalServiceError
+from unit.conftest import SECRET
 
-TOKEN = "unit-token"
-AUTH = {"Authorization": f"Bearer {TOKEN}"}
+AUTH = {"Authorization": f"Bearer {SECRET}"}
+ROOM = "/organizations/org/classrooms/room/assignments"
 
 
 @pytest.fixture
 def client(world):
     app = create_api()
     app.state.services = world.services
-    app.state.api_token = TOKEN
     with TestClient(app) as c:
         yield c
 
 
 def test_unauthorized(client):
-    r = client.get("/assignments")
+    r = client.get("/organizations/org/assignments")
     assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
-    assert r.json() == {"code": "unauthorized", "message": "missing or invalid API token",
+    assert r.json() == {"code": "unauthorized", "message": "missing API token or session",
                         "params": {}}
 
 
 def test_not_found_with_params(client):
-    r = client.get("/assignments/room/nope", headers=AUTH)
+    r = client.get(f"{ROOM}/nope", headers=AUTH)
     assert r.status_code == 404
     assert r.json() == {"code": "assignment_not_configured",
-                        "message": "assignment room/nope is not configured",
-                        "params": {"classroom": "room", "assignment": "nope"}}
+                        "message": "assignment org/room/nope is not configured",
+                        "params": {"organization": "org", "classroom": "room",
+                                   "assignment": "nope"}}
+
+
+def test_organization_not_found(client):
+    r = client.get("/organizations/elsewhere/assignments", headers=AUTH)
+    assert r.status_code == 404
+    assert r.json()["code"] == "organization_not_found"
+    assert r.json()["params"] == {"organization": "elsewhere"}
 
 
 def test_unknown_route(client):
@@ -40,7 +48,7 @@ def test_unknown_route(client):
 
 
 def test_validation_error(client):
-    r = client.put("/assignments/room/lab/watch", headers=AUTH,
+    r = client.put(f"{ROOM}/lab/watch", headers=AUTH,
                    json={"enabled": True, "interval_seconds": 1})
     assert r.status_code == 422
     body = r.json()
@@ -50,7 +58,7 @@ def test_validation_error(client):
 
 def test_invalid_request(client, world):
     world.configure()
-    r = client.put("/assignments/room/lab/hidden-tests", headers=AUTH,
+    r = client.put(f"{ROOM}/lab/hidden-tests", headers=AUTH,
                    json={"tests": [{"name": "visible 1", "run": "x"}]})
     assert r.status_code == 422
     assert r.json()["code"] == "hidden_test_name_clash"
@@ -64,7 +72,7 @@ def test_external_service_error(client, world, monkeypatch):
         raise ExternalServiceError("GitHub 502 at /orgs: bad gateway", service="GitHub",
                                    status=502)
     monkeypatch.setattr(world.platform, "student_repositories", down)
-    r = client.get("/assignments/room/lab/students", headers=AUTH)
+    r = client.get(f"{ROOM}/lab/students", headers=AUTH)
     assert r.status_code == 502
     assert r.json() == {"code": "external_service_error",
                         "message": "GitHub 502 at /orgs: bad gateway",
@@ -73,5 +81,6 @@ def test_external_service_error(client, world, monkeypatch):
 
 def test_errors_are_documented(client):
     schema = client.get("/openapi.json").json()
-    responses = schema["paths"]["/assignments/{classroom}/{assignment}"]["get"]["responses"]
+    path = "/organizations/{organization}/classrooms/{classroom}/assignments/{assignment}"
+    responses = schema["paths"][path]["get"]["responses"]
     assert responses["404"]["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorOut")

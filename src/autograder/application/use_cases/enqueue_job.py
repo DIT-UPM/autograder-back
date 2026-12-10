@@ -20,8 +20,8 @@ class EnqueueJob:
     def execute(self, assignment: Assignment, user: str, force: bool = False,
                 until: str | None = None, source: str = "api") -> str | None:
         """The job id, or None if the student already had a job waiting."""
-        ident = self.jobs.enqueue(assignment.classroom, assignment.slug, user, force, until,
-                                  source)
+        ident = self.jobs.enqueue(assignment.organization, assignment.classroom, assignment.slug,
+                                  user, force, until, source)
         if ident:
             for listener in self._listeners:
                 listener()

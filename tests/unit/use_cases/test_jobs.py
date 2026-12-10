@@ -26,13 +26,13 @@ def test_request_grading(world):
     world.configure()
     students(world, "ana", "luis")
     request = world.services.request_grading
-    first = request.execute("room", "lab")
+    first = request.execute("org", "room", "lab")
     assert (len(first.jobs), first.students, first.already_queued) == (2, 2, [])
-    again = request.execute("room", "lab", ["ana", "eva"], until="2026-11-05T00:00:00Z")
+    again = request.execute("org", "room", "lab", ["ana", "eva"], until="2026-11-05T00:00:00Z")
     assert again.already_queued == ["ana"] and len(again.jobs) == 1
     assert world.jobs.get(again.jobs[0]).until == "2026-11-05T00:00:00Z"
     with pytest.raises(AssignmentNotConfigured):
-        request.execute("room", "nope")
+        request.execute("org", "room", "nope")
 
 
 def test_process_next_job(world):
@@ -51,9 +51,9 @@ def test_process_next_job(world):
 def test_a_job_whose_assignment_was_removed_fails(world):
     assignment = world.configure()
     ident = world.services.enqueue_job.execute(assignment, "ana")
-    world.assignments.delete("room", "lab")
+    world.assignments.delete("org", "room", "lab")
     world.services.process_next_job.execute()
-    assert world.jobs.get(ident).error == "assignment room/lab no longer exists"
+    assert world.jobs.get(ident).error == "assignment org/room/lab no longer exists"
 
 
 def test_query_jobs(world):
@@ -78,15 +78,15 @@ def test_watch_queues_only_new_pushes(world):
     assert world.jobs.counts()["queued"] == 0
     world.platform.students[("room", "lab")][0] = StudentRepository(
         "ana", "room-lab-ana", "2026-11-02T00:00:00Z")
-    assert watch.run_now("room", "lab") == 1
+    assert watch.run_now("org", "room", "lab") == 1
 
 
 def test_watch_settings(world):
     world.configure()
-    updated = world.services.watch_pushes.set_watch("room", "lab", True, 30)
+    updated = world.services.watch_pushes.set_watch("org", "room", "lab", True, 30)
     assert updated.watch_enabled and updated.watch_interval == 30
     with pytest.raises(AssignmentNotConfigured):
-        world.services.watch_pushes.set_watch("room", "nope", True, 30)
+        world.services.watch_pushes.set_watch("org", "room", "nope", True, 30)
 
 
 def test_a_watch_failure_waits_for_the_next_round(world, monkeypatch):
@@ -96,13 +96,13 @@ def test_a_watch_failure_waits_for_the_next_round(world, monkeypatch):
         raise RuntimeError("platform down")
     monkeypatch.setattr(world.platform, "student_repositories", broken)
     world.services.watch_pushes.run_due()
-    assert world.assignments.get("room", "lab").last_watch_at == world.clock.now()
+    assert world.assignments.get("org", "room", "lab").last_watch_at == world.clock.now()
     assert world.assignments.due_for_watch() == []
 
 
 def test_list_students(world):
     world.configure()
     students(world, "ana")
-    assert [s.user for s in world.services.list_students.execute("room", "lab")] == ["ana"]
+    assert [s.user for s in world.services.list_students.execute("org", "room", "lab")] == ["ana"]
     with pytest.raises(AssignmentNotConfigured):
-        world.services.list_students.execute("room", "nope")
+        world.services.list_students.execute("org", "room", "nope")

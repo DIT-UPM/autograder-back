@@ -12,6 +12,10 @@ publishes the result as a Release in the student's repository, and writes the sc
 Classroom 50's `scores.json` as a teacher's manual score, in batched `[skip ci]` commits. All state
 is in PostgreSQL.
 
+Each teacher or teaching team runs their own deployment. One deployment serves several subjects,
+each a GitHub organization with its own Classroom 50, reached only with that organization's own
+token. Assignments, jobs and scores are keyed by organization, classroom and slug.
+
 It also holds the student-side files (`engine.py`, `check.py`) copied into every assignment, and
 the Python sandbox image.
 
@@ -43,7 +47,7 @@ Inner layers never import outer ones. Layout:
 | Folder (`src/autograder/`) | What goes there |
 |---|---|
 | `domain/` | Entities and value objects. Pure: no I/O, no framework imports. |
-| `application/ports/` | Interfaces the use cases depend on: `ClassroomPlatform`, `CodeHost`, `Workspace`, `Sandbox`, `LanguagePlugin`, one `Store` per aggregate, `Clock`. |
+| `application/ports/` | Interfaces the use cases depend on: `Organizations` (each organization's `ClassroomPlatform` and `CodeHost`), `Workspace`, `Sandbox`, `LanguagePlugin`, one `Store` per aggregate (with `SessionStore` and `AuditLog`), `Clock`. |
 | `application/use_cases/` | One module per use case. Ports arrive through the constructor. |
 | `application/errors.py`, `messages.py`, `services.py` | Error codes; the student-facing message catalog; `build_services`, which wires use cases to ports. |
 | `infrastructure/` | Adapters implementing the ports: `classroom50/`, `github/`, `filesystem/`, `docker/`, `local/`, `python/`, `postgres/`; settings and the background workers. |
@@ -83,7 +87,8 @@ Phase 6).
    commit dates).
 6. Student code runs only in the sandbox, with bounded CPU, memory, processes, disk, output and
    time. `LocalSandbox` exists only for development and tests, behind `SANDBOX_INSECURE=true`.
-7. No secrets in the repository. Secrets only in the deployment's `.env` or secret files.
+7. No secrets in the repository. Secrets only in the deployment's `.env` or secret files: never in
+   the database, logs, errors or API responses, and each organization only with its own token.
 
 ## Student-side files
 

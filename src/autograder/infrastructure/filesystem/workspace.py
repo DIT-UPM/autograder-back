@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from ...application.errors import TemplateConfigError
-from ...application.ports import CodeHost, Workspace
+from ...application.ports import Organizations, Workspace
 from ...domain.assignment import Assignment
 from ...domain.submission import PreparedSubmission, Submission, Template
 
@@ -74,23 +74,28 @@ def prepare_folder(student_code: Path, template: Template, grader_dir: str) -> l
 
 
 class LocalWorkspace(Workspace):
-    def __init__(self, work_dir: Path, code_host: CodeHost, template_ttl: float = 300.0,
-                 max_bytes: int | None = None) -> None:
+    """Templates and submissions are downloaded with the token of the assignment's
+    organization. Extracted templates are shared by commit, but each organization resolves the
+    template's ref with its own token first: one cannot use a template only another can read."""
+
+    def __init__(self, work_dir: Path, organizations: Organizations,
+                 template_ttl: float = 300.0, max_bytes: int | None = None) -> None:
         self.work_dir = Path(work_dir)
         self.max_bytes = max_bytes       # of each repository, compressed and extracted
-        self.code_host = code_host
+        self.organizations = organizations
         self.template_ttl = template_ttl
-        self._templates: dict[tuple[str, str], tuple[float, Template]] = {}
+        self._templates: dict[tuple[str, str, str], tuple[float, Template]] = {}
         self._lock = threading.Lock()
 
     def template(self, assignment: Assignment) -> Template:
         """The extracted template at its current version (checked every `template_ttl` s)."""
-        key = (assignment.template, assignment.ref)
+        key = (assignment.organization.lower(), assignment.template, assignment.ref)
+        code_host = self.organizations.code_host(assignment.organization)
         with self._lock:
             cached = self._templates.get(key)
             if cached and time.monotonic() - cached[0] < self.template_ttl:
                 return cached[1]
-            sha = self.code_host.resolve(assignment.template, assignment.ref)
+            sha = code_host.resolve(assignment.template, assignment.ref)
             if cached and cached[1].sha == sha:
                 self._templates[key] = (time.monotonic(), cached[1])
                 return cached[1]
@@ -99,7 +104,7 @@ class LocalWorkspace(Workspace):
             if not folder.is_dir():
                 temporary = folder.with_name(folder.name + ".tmp")
                 shutil.rmtree(temporary, ignore_errors=True)
-                self.code_host.download(assignment.template, sha, temporary, self.max_bytes)
+                code_host.download(assignment.template, sha, temporary, self.max_bytes)
                 temporary.rename(folder)
             t = Template(repo=assignment.template, sha=sha, dir=folder,
                          settings=read_settings(folder / assignment.grader_dir))
@@ -115,8 +120,9 @@ class LocalWorkspace(Workspace):
         folder = (self.work_dir / "submissions"
                   / f"{submission.repo}-{submission.sha7}-{uuid.uuid4().hex[:6]}")
         try:
-            self.code_host.download(f"{submission.commit.owner}/{submission.repo}",
-                                    submission.sha, folder, self.max_bytes)
+            code_host = self.organizations.code_host(submission.commit.owner)
+            code_host.download(f"{submission.commit.owner}/{submission.repo}", submission.sha,
+                               folder, self.max_bytes)
             restored = prepare_folder(folder, template, grader_dir)
             for name, data in grader_files.items():
                 (folder / grader_dir / name).write_bytes(data)

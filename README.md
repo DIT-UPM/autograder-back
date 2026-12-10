@@ -1,8 +1,11 @@
 # autograder-back
 
-A service that grades the course's Python assignments on our own servers and records the scores in
-Classroom 50, without GitHub Actions. It waits for requests; its API is documented, and can be
-tried, at `/docs`.
+A service that grades Python assignments on your own server and records the scores in Classroom 50,
+without GitHub Actions. It waits for requests; its API is documented, and can be tried, at `/docs`.
+
+Each teacher or teaching team runs their own deployment. One deployment serves several subjects:
+each subject is a GitHub organization with its own Classroom 50, and the service reaches each one
+with that organization's own token.
 
 GitHub only stores the repositories. Classroom 50 is still the interface: enrollment, accepting
 the assignment, the submissions page and the score export. Student code runs here, each submission
@@ -29,12 +32,23 @@ images will be published to GHCR. Until then, the last version of those files is
 repository's history, in commit `2846935`.
 
 Once running, open `http://localhost:8000/docs`, press **Authorize**, paste `GRADER_API_TOKEN`,
-and every request can be tried from there. `GET /health` (no token) says whether the database and
-the sandbox image are ready.
+and every request can be tried from there. `GET /health` (no token) says whether the database, the
+sandbox image and the organizations' tokens are ready; `GET /organizations` says which
+organizations the deployment serves and whether each token works.
 
-### The GitHub token
+### Organizations and their tokens
 
-A *fine-grained* token with:
+`GITHUB_ORGANIZATIONS` lists the organizations, separated by commas. Each one reads its token from
+`GITHUB_TOKEN_<ORG>`: the organization's name upper-cased, with `-` as `_` (`prog-2026` reads
+`GITHUB_TOKEN_PROG_2026`). An organization without its own variable uses `GITHUB_TOKEN`.
+
+```
+GITHUB_ORGANIZATIONS=prog-2026,redes-2026
+GITHUB_TOKEN_PROG_2026=github_pat_...
+GITHUB_TOKEN_REDES_2026=github_pat_...
+```
+
+A *fine-grained* token reaches one organization only, so create one per organization, with:
 
 - **Resource owner:** the organization.
 - **Repositories:** all of them (student repositories are created on the fly).
@@ -42,7 +56,21 @@ A *fine-grained* token with:
   - **Contents: Read and write**, to download code, create Releases and write `scores.json`.
   - **Metadata: Read**.
 
-The token expires. Write the date down and renew it before the semester starts.
+A single classic token in `GITHUB_TOKEN` also works for every organization, but it carries all of
+its owner's permissions everywhere: prefer one fine-grained token per organization.
+
+Tokens expire. Write the dates down and renew them before the semester starts. A token that stops
+working only affects its organization: `GET /organizations` shows it, and `GET /health` counts it
+as failing. Adding or removing an organization means changing `.env` and restarting the service.
+
+### Logging in from the web front end
+
+Automation sends `GRADER_API_TOKEN` as `Authorization: Bearer <token>`. The web front end logs in
+once with `POST /session {"secret": "..."}` and gets a session cookie (`HttpOnly`, `Secure`,
+`SameSite=Strict`, valid for `SESSION_HOURS`, 12 by default), so the browser never keeps the
+secret. With the cookie, requests that change something also send `X-Requested-With: autograder`.
+After 5 wrong secrets in 15 minutes from the same address, logins are refused for a while.
+`SESSION_COOKIE_SECURE=false` lets the cookie travel over plain HTTP, for local development only.
 
 ## Using it
 
@@ -59,15 +87,20 @@ spends minutes even if this service also grades it.
 
 ### 2. Add it to the service
 
-The simplest way is to sync with Classroom 50:
+Every assignment belongs to an organization. Below, `{org}` is the organization and `{assignment}`
+stands for `/organizations/{org}/classrooms/{classroom}/assignments/{assignment}`.
+
+The simplest way is to sync with the organization's Classroom 50:
 
 ```
-POST /assignments/sync      {}                                   all classrooms
-POST /assignments/sync      {"classroom": "grupo-test"}          one classroom
-POST /assignments/sync      {"dry_run": true}                    only report what would change
+POST /organizations/{org}/assignments/sync      {}                         all classrooms
+POST /organizations/{org}/assignments/sync      {"classroom": "grupo-test"}   one classroom
+POST /organizations/{org}/assignments/sync      {"dry_run": true}          only report changes
 ```
 
-It reads the assignments declared in Classroom 50 and:
+`GET /organizations/{org}/classrooms` lists the classrooms, and
+`GET /organizations/{org}/assignments` the assignments the service grades. Sync reads the
+assignments declared in Classroom 50 and:
 
 - **adds** the gradable ones the service does not have: individual, with a template, and created
   with "Do not use the built-in autograder". Watching starts off;
@@ -77,15 +110,16 @@ It reads the assignments declared in Classroom 50 and:
   autograder);
 - **reports as `missing`** the ones the service has but Classroom 50 no longer has. They are only
   removed with `"remove_missing": true`, because removing an assignment also removes its hidden
-  tests.
+  tests. Removals go to the audit log.
 
 An assignment can also be added or changed by hand:
 
 ```
-PUT /assignments/{classroom}/{assignment}       {"template": "my-org/my-assignment"}
+PUT {assignment}       {"template": "my-org/my-assignment"}
 ```
 
-`classroom` and `assignment` are the Classroom 50 slugs. Before saving, the service checks that the
+`classroom` and `assignment` are the Classroom 50 slugs. The template is read with the
+organization's token. Before saving, the service checks that the
 assignment exists in Classroom 50 and is individual, and that the template's tests load. The
 response lists warnings: for example, if the assignment still uses the Classroom 50 autograder, or
 if the points do not add up to the ones Classroom 50 expects.
@@ -95,10 +129,9 @@ if the points do not add up to the ones Classroom 50 expects.
 On request:
 
 ```
-POST /grade      {"classroom": "grupo-test", "assignment": "lab-2"}
-POST /grade      {"classroom": "grupo-test", "assignment": "lab-2", "students": ["ana"]}
-POST /grade      {"classroom": "grupo-test", "assignment": "lab-2",
-                  "until": "2026-11-15T22:59:00Z"}
+POST {assignment}/grade      {}
+POST {assignment}/grade      {"students": ["ana"]}
+POST {assignment}/grade      {"until": "2026-11-15T22:59:00Z"}
 ```
 
 - Without `students`, it grades everyone who accepted the assignment.
@@ -108,23 +141,28 @@ POST /grade      {"classroom": "grupo-test", "assignment": "lab-2",
 - **Repeated requests:** a commit already graded with the same tests is not graded again (the job
   ends as `already graded`), unless `force` is set. If the tests change, it is graded again. The
   service decides it from its own database, not from the Releases in the student's repository.
+  Forced grading goes to the audit log.
 
 Or on every push, turning watching on (it is off by default for every assignment):
 
 ```
-PUT /assignments/{classroom}/{assignment}/watch     {"enabled": true, "interval_seconds": 120}
+PUT {assignment}/watch     {"enabled": true, "interval_seconds": 120}
 ```
 
 Every `interval_seconds` the service checks which students have pushed and queues them. It is a
 single GitHub query per round, and GitHub does not need to reach the server. `{"enabled": false}`
-turns it off; `POST /assignments/{classroom}/{assignment}/watch/run` does one round right away.
+turns it off; `POST {assignment}/watch/run` does one round right away.
 
 ### 4. Follow the jobs and the scores
 
-- `GET /jobs` (filters: `classroom`, `assignment`, `user`, `status`) and `GET /jobs/{id}`: status,
-  score, the result of each test, the Release link and errors.
+- `GET /jobs` (filters: `organization`, `classroom`, `assignment`, `user`, `status`) and
+  `GET /jobs/{id}`: status, score, the result of each test, the Release link and errors.
 - Scores reach Classroom 50 in batches, every `GRADER_SAVE_EVERY` seconds, in one commit per
-  classroom. `GET /scores/pending` lists the ones waiting, and `POST /scores/save` writes them now.
+  classroom. `GET /scores/pending` (filter: `organization`) lists the ones waiting, and
+  `POST /scores/save` writes them now. If one organization fails, its scores stay pending and the
+  others are written.
+- `GET /audit` (filter: `organization`): hidden test changes, removed assignments and forced
+  grading, with when they happened.
 
 ### Hidden tests
 
@@ -132,13 +170,14 @@ Students run the tests in the template's `.grader/tests.json` with `check.py`. T
 those and, optionally, hidden tests that only it knows:
 
 ```
-PUT /assignments/{classroom}/{assignment}/hidden-tests      {"tests": [ ... ]}
+PUT {assignment}/hidden-tests      {"tests": [ ... ]}
 ```
 
 They use the same Classroom 50 format as `tests.json`, with `input` and `expected` inline, and run
 in a sandbox of their own, on a fresh copy of the submission. In their Release, students see
 whether each hidden test passed, but not its input, the expected output or their own output.
-Changing them makes already graded submissions be graded again.
+Changing them makes already graded submissions be graded again. Every change goes to the audit
+log, with the tests' names and points but never their inputs or expected outputs.
 
 Hidden tests can be `io`, `run` or `function`, but not `python`: student code runs inside pytest
 and can change what it reports. A `function` test calls a function of the student and compares
@@ -176,10 +215,10 @@ Classroom 50 code of 5 November 2026 (commit `b6d81a4`). If Classroom 50 changes
 ## Stopping, moving and backing up
 
 All the state is in PostgreSQL: the assignments, their hidden tests and watch settings, the queue,
-the grading history and the scores not yet written to Classroom 50. The grader's own work folder
-is a cache inside its container and is not kept. Stopping and starting resumes where it was: jobs
-left half-way are queued again, pending scores are written on the next round, and watching
-continues from the last push it saw.
+the grading history, the scores not yet written to Classroom 50, the sessions and the audit log. The
+grader's own work folder is a cache inside its container and is not kept. Stopping and starting
+resumes where it was: jobs left half-way are queued again, pending scores are written on the next
+round, and watching continues from the last push it saw.
 
 Backups, restoring, moving and removing the service are documented with the deployment, in
 `DIT-UPM/Autograder`.
@@ -207,8 +246,9 @@ risks are in [`docs/security.md`](docs/security.md). In short:
   only if they fit in that size.
 - **Untouchable tests.** The `.grader/` folder and the assignment's `protected` files are always
   taken from the template. Whatever the student changes there does not count.
-- **Secrets** (GitHub token, API token, database password) are only in `.env`, never in the
-  database or the image, and never reach the sandbox containers.
+- **Secrets** (GitHub tokens, API token, database password) are only in `.env`, never in the
+  database, the image, the logs or API responses, and never reach the sandbox containers. Each
+  organization is reached only with its own token.
 
 ## Known limitations
 
@@ -216,7 +256,8 @@ risks are in [`docs/security.md`](docs/security.md). In short:
 - **The Release can be deleted.** The student can delete it in their repository. The score that
   counts is the one in `scores.json`.
 - **Watch failures.** If grading a push fails (for example, GitHub does not respond), it is not
-  retried until the next push. Check `GET /jobs?status=error` and ask again with `POST /grade`.
+  retried until the next push. Check `GET /jobs?status=error` and ask again with
+  `POST {assignment}/grade`.
 
 ## Development
 

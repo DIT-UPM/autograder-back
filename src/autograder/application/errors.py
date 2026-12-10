@@ -19,6 +19,11 @@ class NotFound(AppError):
     code = "not_found"
 
 
+class OrganizationNotFound(NotFound):
+    """The organization is not one this deployment serves."""
+    code = "organization_not_found"
+
+
 class AssignmentNotConfigured(NotFound):
     code = "assignment_not_configured"
 
@@ -34,6 +39,20 @@ class DeclaredAssignmentNotFound(NotFound):
 
 class JobNotFound(NotFound):
     code = "job_not_found"
+
+
+class NotAuthenticated(AppError):
+    """Missing or wrong credentials."""
+    code = "unauthorized"
+
+
+class TooManyAttempts(AppError):
+    """Too many failed logins: wait before trying again."""
+    code = "too_many_attempts"
+
+    def __init__(self, message: str, *, retry_after: int) -> None:
+        super().__init__(message, retry_after=retry_after)
+        self.retry_after = retry_after
 
 
 class InvalidRequest(AppError):

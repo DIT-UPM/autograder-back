@@ -13,6 +13,7 @@ JobSource = Literal["api", "watch"]
 @dataclass
 class Job:
     id: str
+    organization: str
     classroom: str
     slug: str
     username: str

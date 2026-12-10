@@ -4,11 +4,20 @@ from .classroom_platform import ClassroomPlatform
 from .clock import Clock
 from .code_host import CodeHost, PublishedResult
 from .language_plugin import LanguagePlugin
+from .organizations import Organizations, OrganizationStatus
 from .sandbox import Sandbox, SandboxSession
-from .stores import AssignmentStore, GradedCommitStore, JobStore, PendingScoreStore, Store
+from .stores import (
+    AssignmentStore,
+    AuditLog,
+    GradedCommitStore,
+    JobStore,
+    PendingScoreStore,
+    SessionStore,
+    Store,
+)
 from .workspace import Workspace
 
-__all__ = ["AssignmentStore", "ClassroomPlatform", "Clock", "CodeHost", "GradedCommitStore",
-           "JobStore",
-           "LanguagePlugin", "PendingScoreStore", "PublishedResult", "Sandbox", "SandboxSession",
-           "Store", "Workspace"]
+__all__ = ["AssignmentStore", "AuditLog", "ClassroomPlatform", "Clock", "CodeHost",
+           "GradedCommitStore", "JobStore", "LanguagePlugin", "OrganizationStatus",
+           "Organizations", "PendingScoreStore", "PublishedResult", "Sandbox", "SandboxSession",
+           "SessionStore", "Store", "Workspace"]

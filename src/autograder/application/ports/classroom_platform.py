@@ -19,6 +19,10 @@ class ClassroomPlatform(ABC):
     name: str = "classroom platform"
 
     @abstractmethod
+    def check_access(self) -> None:
+        """Raises `ExternalServiceError` if the platform cannot be read with the credentials."""
+
+    @abstractmethod
     def list_classrooms(self) -> list[str]:
         """Slugs of the classrooms that declare assignments."""
 

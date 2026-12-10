@@ -11,17 +11,23 @@ from autograder.application.services import Services, build_services
 from autograder.domain.assignment import Assignment
 from unit.fakes import (
     FakeCodeHost,
+    FakeOrganizations,
     FakePlatform,
     FakePlugin,
     FakeSandbox,
     FakeWorkspace,
     FixedClock,
     MemoryAssignments,
+    MemoryAudit,
     MemoryGradedCommits,
     MemoryJobs,
     MemoryPendingScores,
+    MemorySessions,
     declared,
 )
+
+ORG = "org"
+SECRET = "unit-secret"
 
 
 @dataclass
@@ -31,33 +37,40 @@ class World:
     jobs: MemoryJobs
     pending: MemoryPendingScores
     graded: MemoryGradedCommits
-    platform: FakePlatform
-    code_host: FakeCodeHost
+    sessions: MemorySessions
+    audit: MemoryAudit
+    organizations: FakeOrganizations
+    platform: FakePlatform          # of the first organization, "org"
+    code_host: FakeCodeHost         # of "org"
     workspace: FakeWorkspace
     sandbox: FakeSandbox
     plugin: FakePlugin
     services: Services
 
-    def configure(self, slug: str = "lab", classroom: str = "room", **changes: object
-                  ) -> Assignment:
-        """An assignment the platform declares and the service grades."""
-        if not any(d.slug == slug for d in self.platform.classrooms.get(classroom, [])):
-            self.platform.declare(declared(slug, classroom))
-        return self.assignments.add(Assignment(classroom=classroom, slug=slug,
-                                               template="org/template", **changes))  # type: ignore[arg-type]
+    def configure(self, slug: str = "lab", classroom: str = "room", organization: str = ORG,
+                  **changes: object) -> Assignment:
+        """An assignment the organization's platform declares and the service grades."""
+        platform = self.organizations.items[organization][0]
+        if not any(d.slug == slug for d in platform.classrooms.get(classroom, [])):
+            platform.declare(declared(slug, classroom))
+        return self.assignments.add(Assignment(organization=organization, classroom=classroom,
+                                               slug=slug, template=f"{organization}/template",
+                                               **changes))  # type: ignore[arg-type]
 
 
 @pytest.fixture
 def world(tmp_path: Path) -> World:
     clock = FixedClock()
+    organizations = FakeOrganizations()
+    platform, code_host = organizations.add(ORG)
     parts = dict(clock=clock, assignments=MemoryAssignments(clock), jobs=MemoryJobs(),
                  pending=MemoryPendingScores(), graded=MemoryGradedCommits(),
-                 platform=FakePlatform(),
-                 code_host=FakeCodeHost(), workspace=FakeWorkspace(tmp_path),
-                 sandbox=FakeSandbox(), plugin=FakePlugin())
+                 sessions=MemorySessions(), audit=MemoryAudit(clock),
+                 organizations=organizations, platform=platform, code_host=code_host,
+                 workspace=FakeWorkspace(tmp_path), sandbox=FakeSandbox(), plugin=FakePlugin())
     services = build_services(
-        platform=parts["platform"], code_host=parts["code_host"],
-        workspace=parts["workspace"], sandbox=parts["sandbox"], plugin=parts["plugin"],
-        assignments=parts["assignments"], jobs=parts["jobs"], pending_scores=parts["pending"],
-        graded=parts["graded"], clock=clock)
+        organizations=organizations, workspace=parts["workspace"], sandbox=parts["sandbox"],
+        plugin=parts["plugin"], assignments=parts["assignments"], jobs=parts["jobs"],
+        pending_scores=parts["pending"], graded=parts["graded"], sessions=parts["sessions"],
+        audit=parts["audit"], clock=clock, admin_secret=SECRET)
     return World(**parts, services=services)  # type: ignore[arg-type]

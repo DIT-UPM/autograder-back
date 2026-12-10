@@ -22,6 +22,37 @@ class ErrorOut(BaseModel):
                                    description="Values the message refers to.")
 
 
+# ─── Access and organizations ────────────────────────────────────────────────
+
+class LoginIn(BaseModel):
+    secret: str = Field(description="The deployment's administrator secret (GRADER_API_TOKEN).",
+                        min_length=1, max_length=1024)
+
+
+class SessionOut(BaseModel):
+    expires_at: datetime = Field(description="When the session ends: log in again then.")
+
+
+class OrganizationOut(BaseModel):
+    name: str = Field(description="GitHub organization (one per subject).",
+                      examples=["my-subject-2026"])
+    reachable: bool | None = Field(description="Whether its token can read its Classroom 50 "
+                                               "configuration (null: not checked yet).")
+    error: str = Field("", description="Why it cannot be reached.")
+
+
+class AuditEntryOut(BaseModel):
+    at: datetime
+    action: Literal["hidden_tests_set", "hidden_tests_removed", "assignment_removed",
+                    "grading_forced"]
+    organization: str
+    classroom: str
+    assignment: str
+    details: dict[str, Any] = Field(
+        default_factory=dict, description="What changed: counts, names and options. Never a "
+                                          "hidden test's input or expected output.")
+
+
 # ─── Assignments ─────────────────────────────────────────────────────────────
 
 class AssignmentIn(BaseModel):
@@ -39,7 +70,7 @@ class AssignmentIn(BaseModel):
 class WatchIn(BaseModel):
     enabled: bool = Field(False, description="Grade every push automatically. Off by default: "
                                              "submissions are only graded when asked through "
-                                             "`POST /grade`.")
+                                             "`POST .../grade`.")
     interval_seconds: int = Field(120, ge=30, le=86400,
                                   description="How often to check for new pushes.")
 
@@ -51,6 +82,7 @@ class WatchOut(BaseModel):
 
 
 class AssignmentOut(BaseModel):
+    organization: str = Field(examples=["my-subject-2026"])
     classroom: str = Field(examples=["grupo-test"])
     assignment: str = Field(examples=["example"])
     template: str
@@ -121,8 +153,6 @@ class StudentOut(BaseModel):
 # ─── Grading ─────────────────────────────────────────────────────────────────
 
 class GradeRequest(BaseModel):
-    classroom: str = Field(examples=["grupo-test"])
-    assignment: str = Field(examples=["example"])
     students: list[str] | None = Field(
         None, description="GitHub usernames. Leave it out to grade every student who accepted "
                           "the assignment.", examples=[["ana", "luis"]])
@@ -153,6 +183,7 @@ class TestOut(BaseModel):
 
 class JobOut(BaseModel):
     id: str
+    organization: str
     classroom: str
     assignment: str
     user: str
@@ -178,6 +209,7 @@ class JobOut(BaseModel):
 # ─── Scores ──────────────────────────────────────────────────────────────────
 
 class PendingScoreOut(BaseModel):
+    organization: str
     classroom: str
     assignment: str
     user: str
@@ -188,6 +220,7 @@ class PendingScoreOut(BaseModel):
 
 
 class SavedScoreOut(BaseModel):
+    organization: str
     classroom: str
     assignment: str
     user: str
@@ -203,6 +236,10 @@ class HealthOut(BaseModel):
     database: bool
     sandbox_image: bool | None = Field(None, description="Whether the sandbox image exists "
                                                             "(null: Docker not reachable).")
+    organizations: int = Field(description="Organizations this deployment serves.")
+    organizations_failing: int = Field(description="Organizations whose token does not work, "
+                                                   "as last checked (`GET /organizations` "
+                                                   "says which).")
     queued: int
     grading: int
     pending_scores: int

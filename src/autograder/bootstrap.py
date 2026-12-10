@@ -8,6 +8,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 
 from fastapi import FastAPI
 from psycopg_pool import ConnectionPool
@@ -16,18 +17,18 @@ from .api.app import create_api
 from .application.ports import Sandbox
 from .application.services import Services, build_services
 from .infrastructure.background import BackgroundService
-from .infrastructure.classroom50.platform import Classroom50Platform
 from .infrastructure.docker.sandbox import DockerSandbox
 from .infrastructure.filesystem.workspace import LocalWorkspace
-from .infrastructure.github.client import GitHub
-from .infrastructure.github.code_host import GitHubCodeHost
 from .infrastructure.local.sandbox import LocalSandbox
+from .infrastructure.organizations import ConfiguredOrganizations
 from .infrastructure.postgres.assignments import PostgresAssignmentStore
+from .infrastructure.postgres.audit_log import PostgresAuditLog
 from .infrastructure.postgres.connection import create_pool
 from .infrastructure.postgres.graded_commits import PostgresGradedCommitStore
 from .infrastructure.postgres.jobs import PostgresJobStore
 from .infrastructure.postgres.migrations import migrate
 from .infrastructure.postgres.pending_scores import PostgresPendingScoreStore
+from .infrastructure.postgres.sessions import PostgresSessionStore
 from .infrastructure.python.plugin import PythonPlugin
 from .infrastructure.settings import ConfigError, Settings
 from .infrastructure.system_clock import SystemClock
@@ -57,7 +58,7 @@ class Container:
     """Everything the service is made of, built once at start-up."""
     settings: Settings
     services: Services
-    github: GitHub
+    organizations: ConfiguredOrganizations
     pool: ConnectionPool
     assignments: PostgresAssignmentStore
     jobs: PostgresJobStore
@@ -76,21 +77,25 @@ def build_container(settings: Settings) -> Container:
     pending = PostgresPendingScoreStore(pool)
     graded = PostgresGradedCommitStore(pool)
 
-    github = GitHub(settings.github_token, api=settings.github_api, web=settings.github_web)
-    code_host = GitHubCodeHost(github, settings.organization, web=settings.github_web)
-    platform = Classroom50Platform(github, settings.organization, settings.config_repo)
-    workspace = LocalWorkspace(settings.work_dir, code_host,
+    organizations = ConfiguredOrganizations.from_tokens(
+        settings.organizations, api=settings.github_api, web=settings.github_web,
+        config_repo=settings.config_repo)
+    workspace = LocalWorkspace(settings.work_dir, organizations,
                                max_bytes=settings.max_submission_bytes)
     sandbox = create_sandbox(settings.sandbox)
     plugin = PythonPlugin()
     clock = SystemClock()
 
-    services = build_services(platform=platform, code_host=code_host, workspace=workspace,
+    services = build_services(organizations=organizations, workspace=workspace,
                               sandbox=sandbox, plugin=plugin, assignments=assignments, jobs=jobs,
-                              pending_scores=pending, graded=graded, clock=clock)
+                              pending_scores=pending, graded=graded,
+                              sessions=PostgresSessionStore(pool), audit=PostgresAuditLog(pool),
+                              clock=clock, admin_secret=settings.api_token,
+                              session_ttl=timedelta(hours=settings.session_hours))
     background = BackgroundService(services, settings.workers, settings.save_every,
                                    settings.watch_tick)
-    return Container(settings=settings, services=services, github=github, pool=pool,
+    return Container(settings=settings, services=services, organizations=organizations,
+                     pool=pool,
                      assignments=assignments, jobs=jobs, pending_scores=pending,
                      background=background)
 
@@ -104,7 +109,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     log.info("database schema at version %d", version)
     app.state.container = container
     app.state.services = container.services
-    app.state.api_token = settings.api_token
+    app.state.cookie_secure = settings.cookie_secure
+    for status in container.services.organizations.execute(refresh=True):
+        if status.ok:
+            log.info("organization %s: reachable", status.name)
+        else:
+            log.error("organization %s: NOT reachable with its token: %s", status.name,
+                      status.error)
     if getattr(app.state, "start_background", True):
         container.background.start()
     log.info("%s %s ready", SERVICE_NAME, VERSION)

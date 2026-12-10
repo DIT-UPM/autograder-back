@@ -46,6 +46,9 @@ class GitHub:
         self.web = web.rstrip("/")
         self.retries = retries
 
+    def __repr__(self) -> str:
+        return f"GitHub({self.api})"   # never the token
+
     # ─── Requests ────────────────────────────────────────────────────────────
 
     def _request(self, method: str, url: str, body: bytes | None = None,
