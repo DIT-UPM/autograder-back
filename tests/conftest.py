@@ -77,11 +77,17 @@ def fake_github():
 
 
 @pytest.fixture
-def settings(fake_github, database_url, tmp_path) -> Settings:
+def sandbox_config() -> dict:
+    """Where student code runs in the tests. `tests/security/docker/` overrides it."""
+    return {"type": "local", "insecure": True}
+
+
+@pytest.fixture
+def settings(fake_github, database_url, tmp_path, sandbox_config) -> Settings:
     return Settings(organization=ORG, github_token="test-token", api_token=API_TOKEN,
                     database_url=database_url, github_api=fake_github.url,
                     work_dir=tmp_path / "work", workers=2, save_every=3600, watch_tick=1,
-                    sandbox={"type": "local", "insecure": True})
+                    sandbox=sandbox_config)
 
 
 @pytest.fixture

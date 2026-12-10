@@ -32,6 +32,7 @@ where = ["src"]
 pythonpath = ["src", "tests"]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib"]
+markers = ["docker: needs Docker and the sandbox image (SANDBOX_TEST_IMAGE)"]
 
 [tool.ruff]
 line-length = 100
