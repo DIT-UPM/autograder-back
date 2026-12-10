@@ -80,7 +80,8 @@ class GradeSubmission:
             assignment.hidden_tests)
         summary: dict[str, Any] = {
             "classroom": assignment.classroom, "assignment": assignment.slug, "user": user,
-            "repo": submission.repo, "commit": submission.sha7, "date": submission.date}
+            "repo": submission.repo, "commit": submission.sha7, "date": submission.date,
+            "date_source": submission.commit.date_source}
 
         repo = f"{submission.commit.owner}/{submission.repo}"
         if publish_result and not force:

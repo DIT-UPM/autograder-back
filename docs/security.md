@@ -44,7 +44,9 @@ No change may weaken these. Each points to its tests (see the map below).
 ## How grading runs
 
 1. The grader takes the head of the student's default branch, dated by when it was **pushed**
-   (GitHub's repository activity API), never by the commit's own date.
+   (GitHub's repository activity API), not by the commit's own date. Only when GitHub has no
+   push event at all for the branch, the commit's date is used, and the result says so
+   (`date_source: commit`).
 2. It downloads the repository (at most `SUBMISSION_MAX_MB`, checked before downloading and
    before extracting) and puts the template's grader folder (`.grader/`) and protected files over
    the student's copies. The grader's own `engine.py` goes into `.grader/` too.
@@ -114,9 +116,11 @@ sandbox image (`SANDBOX_TEST_IMAGE`, marker `docker`).
   runtimes (gVisor, rootless Docker, user namespaces) are possible future hardening.
 - **The local sandbox isolates nothing.** It exists for development and tests only, and refuses
   to run unless `SANDBOX_INSECURE=true`.
-- **Push times depend on GitHub's activity API.** If GitHub has no push event for a repository
-  (for example, for activity older than it keeps), grading that repository fails with an error
-  instead of trusting the commit date.
+- **Push times depend on GitHub's activity API.** If GitHub has no push event at all for a
+  repository's branch (for example, for activity older than it keeps), the grader falls back to
+  the commit's own date, which the student can set. It logs a warning and marks the result with
+  `date_source: commit`, so those grades can be reviewed. Any push, even a force push, adds an
+  event, so a student cannot trigger this fallback by pushing.
 - **Releases and tags are the student's to change.** They are only a report: the grade is in the
   database and in Classroom 50's `scores.json`, which students cannot write.
 

@@ -21,8 +21,9 @@ class CodeHost(ABC):
     @abstractmethod
     def latest_commit(self, repo: str, until: str | None = None) -> Commit:
         """The head of the default branch of one of the organization's repositories, or what it
-        was at `until`. Its date is when it was pushed, by the code host's clock: never the
-        commit's own date, which the student controls."""
+        was at `until`. Its date is when it was pushed, by the code host's clock, not the
+        commit's own date, which the student controls; only when the code host has no push time
+        at all, the commit's date (`date_source` says which)."""
 
     @abstractmethod
     def resolve(self, repo: str, ref: str) -> str:

@@ -6,6 +6,7 @@ Releases."""
 from __future__ import annotations
 
 import io
+import logging
 import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,8 @@ from ...application.ports import CodeHost, PublishedResult
 from ...domain.submission import Commit, Submission
 from .client import GitHub, GitHubError, ResponseTooLarge
 from .errors import github_errors
+
+log = logging.getLogger(__name__)
 
 TAG_PREFIX = "grading/"
 MAX_FILES = 10_000
@@ -65,29 +68,43 @@ class GitHubCodeHost(CodeHost):
 
     def latest_commit(self, repo: str, until: str | None = None) -> Commit:
         """The head of the default branch, or what it was at `until`, dated by when it was
-        PUSHED (GitHub's time), never by the commit's own date, which the student sets."""
+        PUSHED (GitHub's time), not by the commit's own date, which the student sets.
+
+        Only if GitHub has no push event at all for the branch (it keeps a limited history), the
+        commit's own date is used instead, and the commit says so (`date_source`). With push
+        events, none of them before `until` means nothing was pushed by then."""
         org = self.organization
         limit = iso_date(until) if until else None
         with github_errors():
             info = self.gh.get(f"/repos/{org}/{repo}")
             branch = info["default_branch"]
-            head = None
+            head, source, any_push = None, "push", False
             # Newest first: pushes, force pushes, merges and the branch's creation.
             for event in self.gh.paginate(f"/repos/{org}/{repo}/activity",
                                           ref=f"refs/heads/{branch}"):
                 after = event.get("after") or ""
                 if event.get("activity_type") == "branch_deletion" or not after.strip("0"):
                     continue
+                any_push = True
                 pushed = iso_date(event["timestamp"])
                 if limit is None or pushed <= limit:
                     head = (after, pushed)
                     break
+            if not any_push:
+                log.warning("%s: no push times from GitHub, using the commit date", repo)
+                params: dict[str, object] = {"sha": branch, "per_page": 1}
+                if until:
+                    params["until"] = until
+                commits = self.gh.get(f"/repos/{org}/{repo}/commits", **params)
+                if commits:
+                    c = commits[0]
+                    head, source = (c["sha"], iso_date(c["commit"]["committer"]["date"])), "commit"
             if head is None:
-                raise GitHubError(404, f"{repo} has no pushes to {branch}"
+                raise GitHubError(404, f"{repo} has nothing pushed to {branch}"
                                   + (f" before {until}" if until else ""))
-        sha, pushed = head
+        sha, date = head
         repo_url = f"{self.web}/{org}/{repo}"
-        return Commit(owner=org, repo=repo, sha=sha, date=pushed, branch=branch,
+        return Commit(owner=org, repo=repo, sha=sha, date=date, branch=branch, date_source=source,
                       url=f"{repo_url}/commit/{sha}",
                       # The `feedback` branch is frozen at the initial commit (Classroom 50 opens
                       # it with the "Feedback" pull request): the comparison shows everything the
