@@ -67,8 +67,9 @@ The contracts are in `pyproject.toml` (`[tool.importlinter]`); `lint-imports` ch
 ## Security invariants
 
 The source code is public and the grade must stay trustworthy anyway. No change may weaken these,
-and each has tests (`tests/security/`, one test per attack). Details, threat model and residual
-risks: `docs/security.md` in `Autograder`.
+and each has tests (`tests/security/`, one test per attack). Details, threat model, the map from
+each invariant to its tests and residual risks: `docs/security.md` (it moves to `Autograder` in
+Phase 6).
 
 1. What decides a score never comes from the student's repository. Tests, test helpers,
    configuration and protected files come from the template or the database.
@@ -111,7 +112,8 @@ Every other source file carries `# SPDX-License-Identifier: AGPL-3.0-or-later` a
 - Unit tests (`tests/unit/`) use no network and no database: use cases are tested with the
   in-memory fakes of every port in `tests/unit/fakes.py`. Integration tests (`tests/integration/`)
   run the real adapters against a fake GitHub (`tests/fake_github.py`) and PostgreSQL.
-- Tests that need Docker are marked, and run in CI where Docker is available.
+- Tests that need Docker are in `tests/security/docker/` (marker `docker`); they run when
+  `SANDBOX_TEST_IMAGE` names a sandbox image, and in CI where Docker is available.
 
 ## Material
 
