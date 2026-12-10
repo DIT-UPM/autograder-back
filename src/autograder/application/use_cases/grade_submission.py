@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""One grading run from start to finish: submission → prepared folder → tests in the sandbox →
+result published for the student → score pending to be saved in the classroom platform."""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from typing import Any
+
+from ...domain.assignment import Assignment
+from ...domain.grading import TestSpec, is_late
+from ...domain.score import GradingReport
+from ...domain.submission import Submission
+from ...version import VERSION
+from .. import messages
+from ..errors import GradingError
+from ..ports import (ClassroomPlatform, Clock, CodeHost, LanguagePlugin, PendingScoreStore,
+                     Sandbox, Workspace)
+
+log = logging.getLogger(__name__)
+
+RESULT_FILE = "result.json"
+
+
+def tests_fingerprint(base: str, hidden: list[dict[str, Any]] | None) -> str:
+    """Changes when the visible or the hidden tests change, so that graded submissions are graded
+    again with the new tests."""
+    if not hidden:
+        return base
+    text = json.dumps(hidden, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256((base + text).encode()).hexdigest()[:16]
+
+
+class GradeSubmission:
+    def __init__(self, platform: ClassroomPlatform, code_host: CodeHost, workspace: Workspace,
+                 sandbox: Sandbox, plugin: LanguagePlugin, scores: PendingScoreStore,
+                 clock: Clock, version: str = VERSION) -> None:
+        self.platform = platform
+        self.code_host = code_host
+        self.workspace = workspace
+        self.sandbox = sandbox
+        self.plugin = plugin
+        self.scores = scores
+        self.clock = clock
+        self.version = version
+
+    def hidden_tests(self, assignment: Assignment) -> list[TestSpec]:
+        return self.plugin.parse_tests(assignment.hidden_tests) if assignment.hidden_tests else []
+
+    def execute(self, assignment: Assignment, user: str, until: str | None = None,
+                force: bool = False, publish_result: bool = True) -> dict[str, Any]:
+        """Grades a student's submission. Returns a summary (stored with the job)."""
+        declared = self.platform.declared_assignment(assignment.classroom, assignment.slug)
+        if not declared.individual:
+            raise GradingError(f"{assignment.key} is a {declared.mode} assignment: for now the "
+                               "grader only grades individual assignments",
+                               assignment=assignment.key, mode=declared.mode)
+        if declared.uses_platform_autograder:
+            log.warning("%s does not have \"Do not use the built-in autograder\": every push will "
+                        "spend Actions minutes on the Classroom 50 autograder", assignment.key)
+
+        repo = self.platform.student_repository(assignment, user)
+        submission = Submission(classroom=assignment.classroom, assignment=assignment.slug,
+                                user=user, commit=self.code_host.latest_commit(repo, until))
+        template = self.workspace.template(assignment)
+        fingerprint = tests_fingerprint(
+            self.workspace.tests_fingerprint(template, assignment.grader_dir),
+            assignment.hidden_tests)
+        summary: dict[str, Any] = {
+            "classroom": assignment.classroom, "assignment": assignment.slug, "user": user,
+            "repo": submission.repo, "commit": submission.sha7, "date": submission.date}
+
+        if publish_result and assignment.publish_release and not force:
+            previous = self.code_host.find_result(submission, fingerprint)
+            if previous:
+                return {**summary, "status": "already graded", "release": previous}
+
+        hidden = self.hidden_tests(assignment)
+        with self.workspace.prepare(submission, template, assignment.grader_dir) as prepared:
+            tests = self.plugin.load_tests(prepared.folder, assignment.grader_dir,
+                                           template.settings)
+            repeated = sorted({t.name for t in tests} & {t.name for t in hidden})
+            if repeated:
+                raise GradingError(f"hidden tests with the same name as visible ones: {repeated}",
+                                   names=repeated)
+            tests += hidden
+            log.info("grading %s@%s (%d tests)", submission.repo, submission.sha7, len(tests))
+            with self.sandbox.open(prepared.folder) as session:
+                result = self.plugin.run_tests(tests, prepared.folder, session)
+            restored = prepared.restored
+
+        hidden_names = frozenset(t.name for t in hidden)
+        stamp = self.clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+        record = self.platform.result_record(GradingReport(
+            classroom=assignment.classroom, assignment=assignment.slug,
+            assignment_type=declared.mode, owner=user, commit_url=submission.commit.url,
+            review_url=submission.commit.review_url, release_url="", date=submission.date,
+            graded_at=stamp, points=result.points, max_points=result.max_points,
+            tests=tuple(result.tests), hidden=hidden_names))
+        late = is_late(submission.date, declared.due)
+        summary.update(status="graded", points=result.points, max_points=result.max_points,
+                       late=late,
+                       tests=[{"name": t.name, "passed": t.passed, "points": t.points,
+                               "max_points": t.max_points, "reason": t.reason}
+                              for t in result.tests])
+        if not publish_result:
+            return summary
+
+        if assignment.publish_release:
+            body = messages.release_body(submission, template, result, restored, hidden_names,
+                                         self.version)
+            published = self.code_host.publish_result(
+                submission, messages.release_title(result.points, result.max_points,
+                                                   submission.sha7),
+                body, fingerprint, stamp)
+            record["release"] = published.url
+            self.code_host.attach(published, RESULT_FILE, json.dumps(
+                record, indent=2, ensure_ascii=False).encode("utf-8"))
+            summary["release"] = published.url
+        if assignment.save_score:
+            score = {**record, "grader": {"version": self.version,
+                                          "engine": self.plugin.engine_version,
+                                          "template": template.repo,
+                                          "template_sha": template.sha}}
+            if late is not None:
+                score["late"] = late
+            self.scores.add(assignment.classroom, assignment.slug, declared.mode, score,
+                            force=force)
+            summary["score"] = "pending save"
+        return summary

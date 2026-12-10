@@ -7,8 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from autograder.modules import publish
-from autograder.modules.grading import grade_submission
+from autograder.infrastructure.classroom50 import scores_file as publish
 
 from conftest import SOLUTION, template_files
 
@@ -17,11 +16,11 @@ SCHEMAS = os.environ.get("CLASSROOM50_SCHEMAS")  # schemas/ folder of a classroo
 
 def test_full_cycle(env):
     gh, ctx, assignment = env
-    users = [u for u, _, _ in ctx.repos.list_repos(assignment)]
+    users = [s.user for s in ctx.services.list_students.execute("grupo-test", "lab-2")]
     assert sorted(users) == ["ana", "luis"]             # pepe belongs to lab-2-b
 
-    r_ana = grade_submission(ctx, assignment, "ana")
-    r_luis = grade_submission(ctx, assignment, "luis")
+    r_ana = ctx.services.grade_submission.execute(assignment, "ana")
+    r_luis = ctx.services.grade_submission.execute(assignment, "luis")
     assert (r_ana["points"], r_ana["max_points"]) == (7, 7)
     assert r_luis["points"] == 0                         # his tweaked tests do not count
     assert r_ana["late"] is False
@@ -38,7 +37,7 @@ def test_full_cycle(env):
 
     # Scores are written together, in a single commit with [skip ci].
     assert gh.content_commits == []
-    statuses = ctx.scores.save()
+    statuses = ctx.services.save_scores.execute()
     assert set(statuses.values()) == {"new"}
     assert len(gh.content_commits) == 1 and "[skip ci]" in gh.content_commits[0]
     scores = json.loads(gh.read("classroom50", "grupo-test/scores.json"))
@@ -58,18 +57,18 @@ def test_full_cycle(env):
 
 def test_does_not_repeat_what_is_already_graded(env):
     gh, ctx, assignment = env
-    grade_submission(ctx, assignment, "ana")
-    ctx.scores.save()
-    second = grade_submission(ctx, assignment, "ana")
+    ctx.services.grade_submission.execute(assignment, "ana")
+    ctx.services.save_scores.execute()
+    second = ctx.services.grade_submission.execute(assignment, "ana")
     assert second["status"] == "already graded"
     assert len(gh.releases["grupo-test-lab-2-ana"]) == 1
-    assert ctx.scores.pending() == 0
+    assert ctx.services.save_scores.pending_count() == 0
 
 
 def test_keeps_the_teacher_manual_score(env):
     gh, ctx, assignment = env
-    grade_submission(ctx, assignment, "luis")
-    ctx.scores.save()
+    ctx.services.grade_submission.execute(assignment, "luis")
+    ctx.services.save_scores.execute()
     # The teacher gives him a 5 by hand on the Classroom 50 web.
     scores = json.loads(gh.read("classroom50", "grupo-test/scores.json"))
     entry = scores["assignments"]["lab-2"]["entries"][0]
@@ -80,9 +79,9 @@ def test_keeps_the_teacher_manual_score(env):
     gh.commit("grupo-test-lab-2-luis",
               {**template_files(), "exercise_01_greeting.py":
                (SOLUTION / "exercise_01_greeting.py").read_bytes()}, "2026-11-07T09:00:00Z")
-    r = grade_submission(ctx, assignment, "luis")
+    r = ctx.services.grade_submission.execute(assignment, "luis")
     assert r["points"] == 2 and r["late"] is True
-    assert ctx.scores.save()[("grupo-test", "lab-2", "luis")] == "kept"
+    assert ctx.services.save_scores.execute()[("grupo-test", "lab-2", "luis")] == "kept"
     scores = json.loads(gh.read("classroom50", "grupo-test/scores.json"))
     assert scores["assignments"]["lab-2"]["entries"][0]["submissions"][0]["score"] == 5
 
@@ -90,10 +89,10 @@ def test_keeps_the_teacher_manual_score(env):
 def test_until_grades_what_was_submitted_on_time(env):
     gh, ctx, assignment = env
     gh.commit("grupo-test-lab-2-ana", template_files(), "2026-11-08T09:00:00Z")
-    late = grade_submission(ctx, assignment, "ana")
-    on_time = grade_submission(ctx, assignment, "ana", until="2026-11-05T22:00:00Z")
+    late = ctx.services.grade_submission.execute(assignment, "ana")
+    on_time = ctx.services.grade_submission.execute(assignment, "ana", until="2026-11-05T22:00:00Z")
     assert (late["points"], on_time["points"]) == (0, 7)
-    ctx.scores.save()
+    ctx.services.save_scores.execute()
     scores = json.loads(gh.read("classroom50", "grupo-test/scores.json"))
     [entry] = scores["assignments"]["lab-2"]["entries"]
     assert entry["submissions"][0]["score"] == 7         # the on-time one stays as the score
@@ -101,8 +100,8 @@ def test_until_grades_what_was_submitted_on_time(env):
 
 def test_conflict_on_write_retries(env, monkeypatch):
     gh, ctx, assignment = env
-    grade_submission(ctx, assignment, "ana")
-    write = ctx.gh.write_file
+    ctx.services.grade_submission.execute(assignment, "ana")
+    write = ctx.github.write_file
     calls = []
 
     def with_race(*a, **k):
@@ -112,8 +111,8 @@ def test_conflict_on_write_retries(env, monkeypatch):
                         gh.read("classroom50", "grupo-test/scores.json") + " ")
         return write(*a, **k)
 
-    monkeypatch.setattr(ctx.gh, "write_file", with_race)
-    assert ctx.scores.save()[("grupo-test", "lab-2", "ana")] == "new"
+    monkeypatch.setattr(ctx.github, "write_file", with_race)
+    assert ctx.services.save_scores.execute()[("grupo-test", "lab-2", "ana")] == "new"
 
 
 def test_apply_score_over_autograded_submission():

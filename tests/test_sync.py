@@ -6,7 +6,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from autograder.main import create_app
-from autograder.modules.assignments import sync
 
 from conftest import API_TOKEN, ORG
 
@@ -38,45 +37,45 @@ def by_key(items):
 
 def test_sync_adds_skips_and_reports(env, classrooms):
     gh, ctx, _ = env
-    ctx.db.delete_assignment("grupo-test", "lab-2")
-    ctx.db.upsert_assignment("grupo-test", "old-lab", f"{ORG}/prog-lab-2", "main", True, True)
+    ctx.assignments.delete("grupo-test", "lab-2")
+    ctx.assignments.upsert("grupo-test", "old-lab", f"{ORG}/prog-lab-2", "main", True, True)
 
-    preview = by_key(sync(ctx, dry_run=True))
+    preview = by_key(ctx.services.sync_assignments.execute(dry_run=True))
     assert preview[("grupo-test", "lab-2")].action == "added"
-    assert ctx.db.get_assignment("grupo-test", "lab-2") is None          # dry run: no changes
+    assert ctx.assignments.get("grupo-test", "lab-2") is None          # dry run: no changes
 
-    items = by_key(sync(ctx))
+    items = by_key(ctx.services.sync_assignments.execute())
     assert items[("grupo-test", "lab-2")].action == "added"
     assert items[("grupo-b", "lab-2")].action == "added"
     assert items[("grupo-test", "lab-2-b")].reason == "it has no template"
     assert "group" in items[("grupo-test", "group-lab")].reason
     assert "autograder" in items[("grupo-test", "uses-actions")].reason
     assert items[("grupo-test", "old-lab")].action == "missing"
-    added = ctx.db.get_assignment("grupo-test", "lab-2")
+    added = ctx.assignments.get("grupo-test", "lab-2")
     assert added.template == f"{ORG}/prog-lab-2" and added.watch_enabled is False
-    assert ctx.db.get_assignment("grupo-test", "old-lab") is not None    # kept by default
+    assert ctx.assignments.get("grupo-test", "old-lab") is not None    # kept by default
 
-    again = by_key(sync(ctx, remove_missing=True))
+    again = by_key(ctx.services.sync_assignments.execute(remove_missing=True))
     assert again[("grupo-test", "lab-2")].action == "unchanged"
     assert again[("grupo-test", "old-lab")].action == "removed"
-    assert ctx.db.get_assignment("grupo-test", "old-lab") is None
+    assert ctx.assignments.get("grupo-test", "old-lab") is None
 
 
 def test_sync_updates_template_and_keeps_settings(env, classrooms):
     gh, ctx, _ = env
-    ctx.db.set_hidden_tests("grupo-test", "lab-2", [
+    ctx.assignments.set_hidden_tests("grupo-test", "lab-2", [
         {"name": "oculta", "type": "run", "run": "true", "points": 1}])
-    ctx.db.set_watch("grupo-test", "lab-2", True, 60)
+    ctx.assignments.set_watch("grupo-test", "lab-2", True, 60)
     gh.commit("prog-lab-2-v2", gh.repos["prog-lab-2"]["commits"][0]["files"],
               "2026-11-02T10:00:00Z")
     data = json.loads(gh.read("classroom50", "grupo-test/assignments.json"))
     data["assignments"][0]["template"]["repo"] = "prog-lab-2-v2"
     gh.put_file("classroom50", "grupo-test/assignments.json", json.dumps(data))
 
-    items = by_key(sync(ctx, classroom="grupo-test"))
+    items = by_key(ctx.services.sync_assignments.execute(classroom="grupo-test"))
     assert items[("grupo-test", "lab-2")].action == "updated"
     assert ("grupo-b", "lab-2") not in items                             # only that classroom
-    a = ctx.db.get_assignment("grupo-test", "lab-2")
+    a = ctx.assignments.get("grupo-test", "lab-2")
     assert a.template == f"{ORG}/prog-lab-2-v2"
     assert a.hidden_tests and a.watch_enabled and a.watch_interval == 60
 

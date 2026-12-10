@@ -12,9 +12,9 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from autograder.config.settings import Settings
-from autograder.modules.grading import Context
-from autograder.providers.database import Database
+from autograder.bootstrap import build_container
+from autograder.infrastructure.postgres.migrations import migrate
+from autograder.infrastructure.settings import Settings
 
 from fake_github import FakeGitHub
 
@@ -87,11 +87,10 @@ def settings(fake_github, database_url, tmp_path) -> Settings:
 
 @pytest.fixture
 def env(fake_github, settings):
-    """(fake GitHub, grading context, the lab-2 assignment saved in the database)."""
-    db = Database(settings.database_url)
-    db.migrate()
-    ctx = Context(settings, db)
-    assignment = db.upsert_assignment("grupo-test", "lab-2", f"{ORG}/prog-lab-2", "main",
-                                      True, True)
-    yield fake_github, ctx, assignment
-    db.close()
+    """(fake GitHub, the service's container, the lab-2 assignment saved in the database)."""
+    container = build_container(settings)
+    migrate(container.pool)
+    assignment = container.assignments.upsert("grupo-test", "lab-2", f"{ORG}/prog-lab-2", "main",
+                                              True, True)
+    yield fake_github, container, assignment
+    container.close()
