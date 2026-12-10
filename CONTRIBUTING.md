@@ -100,7 +100,7 @@ ruff check . && mypy && lint-imports
 
 Without `TEST_DATABASE_URL`, only the unit tests run. All tests and checks must pass before
 merging. Student code runs with `LocalSandbox`, except in `tests/security/docker/`, which needs
-Docker and the sandbox image, and the grader running as uid 10001 like in its image:
+Docker and the sandbox image:
 
 ```bash
 docker build -t grader-sandbox:test sandbox/python

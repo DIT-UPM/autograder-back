@@ -3,8 +3,7 @@
 
     docker build -t grader-sandbox:test sandbox/python
     SANDBOX_TEST_IMAGE=grader-sandbox:test pytest -m docker
-
-The grader must run as uid 10001, like in its image, so that the student code owns its copy."""
+"""
 from __future__ import annotations
 
 import os
