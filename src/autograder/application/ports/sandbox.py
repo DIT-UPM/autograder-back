@@ -22,7 +22,8 @@ class Sandbox(ABC):
 
     @abstractmethod
     def open(self, folder: Path) -> AbstractContextManager[SandboxSession]:
-        """A session with a copy of `folder`, removed when the context ends."""
+        """A session with its own copy of `folder`, removed when the context ends. What runs in
+        it never changes `folder` or another session."""
 
     @abstractmethod
     def remove_leftovers(self) -> int:

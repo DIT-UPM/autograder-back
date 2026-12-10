@@ -3,6 +3,8 @@
 development and the grader's tests: it refuses to run unless `insecure` is set."""
 from __future__ import annotations
 
+import shutil
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -14,6 +16,8 @@ from ...student import engine
 
 
 class LocalSession(SandboxSession):
+    """Runs in a temporary copy of the folder, so that sessions do not see each other's files."""
+
     def __init__(self, directory: Path, python: str | None = None) -> None:
         self.directory = Path(directory)
         self._runner = engine.local_runner(self.directory, python)
@@ -33,7 +37,10 @@ class LocalSandbox(Sandbox):
         if not self.insecure:
             raise SandboxError("local sandbox without isolation: set SANDBOX_INSECURE=true if you "
                                "really want to run student code without a container")
-        yield LocalSession(folder, self.python)
+        with tempfile.TemporaryDirectory(prefix="grader-local-") as temporary:
+            copy = Path(temporary) / "submission"
+            shutil.copytree(folder, copy, symlinks=True)
+            yield LocalSession(copy, self.python)
 
     def remove_leftovers(self) -> int:
         return 0

@@ -9,7 +9,7 @@ import logging
 from typing import Any
 
 from ...domain.assignment import Assignment
-from ...domain.grading import TestSpec, is_late
+from ...domain.grading import GradingResult, TestSpec, is_late
 from ...domain.score import GradingReport
 from ...domain.submission import Submission
 from ...version import VERSION
@@ -94,11 +94,16 @@ class GradeSubmission:
             if repeated:
                 raise GradingError(f"hidden tests with the same name as visible ones: {repeated}",
                                    names=repeated)
-            tests += hidden
-            log.info("grading %s@%s (%d tests)", submission.repo, submission.sha7, len(tests))
-            with self.sandbox.open(prepared.folder) as session:
-                result = self.plugin.run_tests(tests, prepared.folder, session,
-                                               assignment.grader_dir)
+            log.info("grading %s@%s (%d visible and %d hidden tests)", submission.repo,
+                     submission.sha7, len(tests), len(hidden))
+            # Hidden tests run in a sandbox of their own, on a pristine copy of the submission:
+            # nothing the visible tests ran can keep what hidden tests give it, and show it.
+            result = GradingResult()
+            for group in (tests, hidden):
+                if group:
+                    with self.sandbox.open(prepared.folder) as session:
+                        result.tests += self.plugin.run_tests(group, prepared.folder, session,
+                                                              assignment.grader_dir).tests
             restored = prepared.restored
 
         hidden_names = frozenset(t.name for t in hidden)

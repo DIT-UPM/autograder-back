@@ -169,13 +169,12 @@ print(open("notes.txt").read())
 '''
 
 
-@vulnerable("V5")
 def test_v5_hidden_tests_run_on_a_pristine_copy(attack):
-    hidden = [{"name": "hidden greeting", "type": "io", "run": "python exercise_01_greeting.py",
-               "input": "SECRET-HIDDEN-INPUT\n", "expected": "Hola, SECRET", "points": 1},
-              # Passes only if the visible tests did not leave their files behind.
-              {"name": "hidden pristine", "type": "run", "run": "test ! -e notes.txt",
-               "points": 1}]
+    # The first hidden test passes only if the visible tests did not leave their files behind.
+    hidden = [{"name": "hidden pristine", "type": "run", "run": "test ! -e notes.txt",
+               "points": 1},
+              {"name": "hidden greeting", "type": "io", "run": "python exercise_01_greeting.py",
+               "input": "SECRET-HIDDEN-INPUT\n", "expected": "Hola, SECRET", "points": 1}]
     graded = attack({"exercise_01_greeting.py": LOGGER}, hidden=hidden)
     assert graded.points("hidden pristine") == 1
     assert "SECRET-HIDDEN-INPUT" not in graded.body
