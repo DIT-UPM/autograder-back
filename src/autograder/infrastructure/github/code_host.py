@@ -50,26 +50,35 @@ class GitHubCodeHost(CodeHost):
         self.web = web.rstrip("/")
 
     def latest_commit(self, repo: str, until: str | None = None) -> Commit:
+        """The head of the default branch, or what it was at `until`, dated by when it was
+        PUSHED (GitHub's time), never by the commit's own date, which the student sets."""
         org = self.organization
+        limit = iso_date(until) if until else None
         with github_errors():
             info = self.gh.get(f"/repos/{org}/{repo}")
             branch = info["default_branch"]
-            params: dict[str, object] = {"sha": branch, "per_page": 1}
-            if until:
-                params["until"] = until
-            commits = self.gh.get(f"/repos/{org}/{repo}/commits", **params)
-            if not commits:
-                raise GitHubError(404, f"{repo} has no commits"
+            head = None
+            # Newest first: pushes, force pushes, merges and the branch's creation.
+            for event in self.gh.paginate(f"/repos/{org}/{repo}/activity",
+                                          ref=f"refs/heads/{branch}"):
+                after = event.get("after") or ""
+                if event.get("activity_type") == "branch_deletion" or not after.strip("0"):
+                    continue
+                pushed = iso_date(event["timestamp"])
+                if limit is None or pushed <= limit:
+                    head = (after, pushed)
+                    break
+            if head is None:
+                raise GitHubError(404, f"{repo} has no pushes to {branch}"
                                   + (f" before {until}" if until else ""))
-        c = commits[0]
+        sha, pushed = head
         repo_url = f"{self.web}/{org}/{repo}"
-        return Commit(owner=org, repo=repo, sha=c["sha"],
-                      date=iso_date(c["commit"]["committer"]["date"]), branch=branch,
-                      url=f"{repo_url}/commit/{c['sha']}",
+        return Commit(owner=org, repo=repo, sha=sha, date=pushed, branch=branch,
+                      url=f"{repo_url}/commit/{sha}",
                       # The `feedback` branch is frozen at the initial commit (Classroom 50 opens
                       # it with the "Feedback" pull request): the comparison shows everything the
                       # student has done.
-                      review_url=f"{repo_url}/compare/feedback...{c['sha']}")
+                      review_url=f"{repo_url}/compare/feedback...{sha}")
 
     def resolve(self, repo: str, ref: str) -> str:
         with github_errors():

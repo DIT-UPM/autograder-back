@@ -198,7 +198,6 @@ def test_v6_a_forged_release_does_not_stop_grading(attack, env):
 
 # ─── V7: a commit date set before the deadline, pushed after it ───────────────────────────
 
-@vulnerable("V7")
 def test_v7_lateness_and_until_use_the_push_time(attack):
     attack(date="2026-11-02T10:00:00Z")                 # on time, nothing solved
     late = attack(solved=SOLVED, date="2026-11-04T10:00:00Z", pushed_at="2026-11-07T08:00:00Z")
@@ -206,7 +205,6 @@ def test_v7_lateness_and_until_use_the_push_time(attack):
     assert late.summary["date"] == "2026-11-07T08:00:00Z"
 
 
-@vulnerable("V7")
 def test_v7_until_picks_what_was_pushed_on_time(attack, env):
     _, ctx, _ = env
     attack(date="2026-11-02T10:00:00Z")                 # on time, nothing solved

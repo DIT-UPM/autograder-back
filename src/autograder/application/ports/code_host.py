@@ -20,8 +20,9 @@ class CodeHost(ABC):
 
     @abstractmethod
     def latest_commit(self, repo: str, until: str | None = None) -> Commit:
-        """The latest commit on the default branch of one of the organization's repositories,
-        or the latest one before `until`."""
+        """The head of the default branch of one of the organization's repositories, or what it
+        was at `until`. Its date is when it was pushed, by the code host's clock: never the
+        commit's own date, which the student controls."""
 
     @abstractmethod
     def resolve(self, repo: str, ref: str) -> str:
