@@ -18,7 +18,7 @@ class Store(ABC):
 
 class AssignmentStore(Store):
     @abstractmethod
-    def list(self) -> list[Assignment]: ...
+    def list_all(self) -> list[Assignment]: ...
 
     @abstractmethod
     def get(self, classroom: str, slug: str) -> Assignment | None: ...
@@ -78,7 +78,7 @@ class JobStore(Store):
     def get(self, ident: str) -> Job | None: ...
 
     @abstractmethod
-    def list(self, classroom: str | None = None, slug: str | None = None,
+    def find(self, classroom: str | None = None, slug: str | None = None,
              username: str | None = None, status: str | None = None,
              limit: int = 100) -> list[Job]: ...
 
@@ -94,7 +94,7 @@ class PendingScoreStore(Store):
         """A newer score for the same student replaces the pending one."""
 
     @abstractmethod
-    def list(self) -> list[PendingScore]: ...
+    def list_all(self) -> list[PendingScore]: ...
 
     @abstractmethod
     def delete(self, ids: list[int]) -> None:

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import io
 import tarfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ...application.ports import CodeHost, PublishedResult
@@ -20,7 +20,7 @@ TAG_PREFIX = "grading/"
 
 def iso_date(text: str) -> str:
     """Normalizes a GitHub date to "YYYY-MM-DDTHH:MM:SSZ" in UTC."""
-    d = datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(timezone.utc)
+    d = datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(UTC)
     return d.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 

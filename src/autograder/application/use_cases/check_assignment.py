@@ -8,8 +8,13 @@ from __future__ import annotations
 from typing import Any
 
 from ...domain.assignment import Assignment, DeclaredAssignment
-from ..errors import (AssignmentNotGradable, ExternalServiceError, InvalidTests, NotFound,
-                      TemplateConfigError)
+from ..errors import (
+    AssignmentNotGradable,
+    ExternalServiceError,
+    InvalidTests,
+    NotFound,
+    TemplateConfigError,
+)
 from ..ports import ClassroomPlatform, LanguagePlugin, Workspace
 
 

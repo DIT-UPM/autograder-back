@@ -23,7 +23,7 @@ class PostgresPendingScoreStore(PostgresStore, PendingScoreStore):
                    force = EXCLUDED.force, created_at = now()""",
             (classroom, slug, record["owner"], assignment_type, Jsonb(record), force))
 
-    def list(self) -> list[PendingScore]:
+    def list_all(self) -> list[PendingScore]:
         return [PendingScore(**r) for r in
                 self._all("SELECT * FROM pending_scores ORDER BY classroom, id")]
 

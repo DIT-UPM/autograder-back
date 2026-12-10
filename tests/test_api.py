@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The API end to end: FastAPI app, background workers, PostgreSQL and the fake GitHub."""
-import json
 import time
 
 import pytest
 from fastapi.testclient import TestClient
 
 from autograder.main import create_app
-
 from conftest import API_TOKEN, ORG
 
 AUTH = {"Authorization": f"Bearer {API_TOKEN}"}

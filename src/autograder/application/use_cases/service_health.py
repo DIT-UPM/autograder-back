@@ -35,5 +35,5 @@ class ServiceHealth:
             database=database, sandbox=sandbox,
             queued=counts["queued"], grading=counts["grading"],
             pending_scores=self.pending.count() if database else 0,
-            watched_assignments=(sum(a.watch_enabled for a in self.assignments.list())
+            watched_assignments=(sum(a.watch_enabled for a in self.assignments.list_all())
                                  if database else 0))

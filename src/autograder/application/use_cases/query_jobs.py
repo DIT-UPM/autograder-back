@@ -11,10 +11,10 @@ class QueryJobs:
     def __init__(self, jobs: JobStore) -> None:
         self.jobs = jobs
 
-    def list(self, classroom: str | None = None, slug: str | None = None,
+    def find(self, classroom: str | None = None, slug: str | None = None,
              username: str | None = None, status: str | None = None,
              limit: int = 100) -> list[Job]:
-        return self.jobs.list(classroom, slug, username, status, limit)
+        return self.jobs.find(classroom, slug, username, status, limit)
 
     def get(self, ident: str) -> Job:
         job = self.jobs.get(ident)

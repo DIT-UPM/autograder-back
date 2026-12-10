@@ -18,8 +18,8 @@ class ManageAssignments:
         self.assignments = assignments
         self.check = check
 
-    def list(self) -> list[Assignment]:
-        return self.assignments.list()
+    def list_all(self) -> list[Assignment]:
+        return self.assignments.list_all()
 
     def get(self, classroom: str, slug: str) -> Assignment:
         found = self.assignments.get(classroom, slug)

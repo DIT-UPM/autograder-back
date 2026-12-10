@@ -4,7 +4,7 @@ docs (/docs) show for each endpoint."""
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -47,7 +47,7 @@ class WatchIn(BaseModel):
 class WatchOut(BaseModel):
     enabled: bool
     interval_seconds: int
-    last_round_at: Optional[datetime] = Field(None, description="When pushes were last checked.")
+    last_round_at: datetime | None = Field(None, description="When pushes were last checked.")
 
 
 class AssignmentOut(BaseModel):
@@ -84,7 +84,7 @@ class HiddenTestsOut(BaseModel):
 
 
 class SyncRequest(BaseModel):
-    classroom: Optional[str] = Field(None, description="Only this classroom. Leave it out to "
+    classroom: str | None = Field(None, description="Only this classroom. Leave it out to "
                                                        "sync every classroom.",
                                      examples=["grupo-test"])
     remove_missing: bool = Field(False, description="Remove the assignments that Classroom 50 no "
@@ -101,14 +101,14 @@ class SyncItemOut(BaseModel):
                     "why). `missing`: configured here but not gradable in Classroom 50 any more; "
                     "kept unless `remove_missing`.")
     reason: str = ""
-    template: Optional[str] = None
+    template: str | None = None
     warnings: list[str] = Field(default_factory=list)
 
 
 class StudentOut(BaseModel):
     user: str = Field(description="GitHub username.", examples=["ana"])
     repo: str = Field(examples=["grupo-test-example-ana"])
-    pushed_at: Optional[str] = Field(None, description="Last push to the repository.")
+    pushed_at: str | None = Field(None, description="Last push to the repository.")
 
 
 # ─── Grading ─────────────────────────────────────────────────────────────────
@@ -116,10 +116,10 @@ class StudentOut(BaseModel):
 class GradeRequest(BaseModel):
     classroom: str = Field(examples=["grupo-test"])
     assignment: str = Field(examples=["example"])
-    students: Optional[list[str]] = Field(
+    students: list[str] | None = Field(
         None, description="GitHub usernames. Leave it out to grade every student who accepted "
                           "the assignment.", examples=[["ana", "luis"]])
-    until: Optional[datetime] = Field(
+    until: datetime | None = Field(
         None, description="Grade the latest commit before this date (what was submitted on "
                           "time), instead of the latest one.", examples=["2026-11-15T22:59:00Z"])
     force: bool = Field(False, description="Grade even if that commit was already graded with "
@@ -153,19 +153,19 @@ class JobOut(BaseModel):
                                                         "watcher.")
     status: Literal["queued", "grading", "done", "error"]
     force: bool
-    until: Optional[str] = None
+    until: str | None = None
     created_at: datetime
-    started_at: Optional[datetime] = None
-    finished_at: Optional[datetime] = None
-    outcome: Optional[str] = Field(None, description="`graded`, or `already graded` if that "
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    outcome: str | None = Field(None, description="`graded`, or `already graded` if that "
                                                      "commit had been graded with the same tests.")
-    commit: Optional[str] = None
-    points: Optional[int] = None
-    max_points: Optional[int] = None
-    late: Optional[bool] = None
-    release_url: Optional[str] = None
-    tests: Optional[list[TestOut]] = None
-    error: Optional[str] = None
+    commit: str | None = None
+    points: int | None = None
+    max_points: int | None = None
+    late: bool | None = None
+    release_url: str | None = None
+    tests: list[TestOut] | None = None
+    error: str | None = None
 
 
 # ─── Scores ──────────────────────────────────────────────────────────────────
@@ -194,7 +194,7 @@ class SavedScoreOut(BaseModel):
 class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     database: bool
-    sandbox_image: Optional[bool] = Field(None, description="Whether the sandbox image exists "
+    sandbox_image: bool | None = Field(None, description="Whether the sandbox image exists "
                                                             "(null: Docker not reachable).")
     queued: int
     grading: int

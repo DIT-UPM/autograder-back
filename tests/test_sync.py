@@ -6,7 +6,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from autograder.main import create_app
-
 from conftest import API_TOKEN, ORG
 
 AUTH = {"Authorization": f"Bearer {API_TOKEN}"}
@@ -36,7 +35,7 @@ def by_key(items):
 
 
 def test_sync_adds_skips_and_reports(env, classrooms):
-    gh, ctx, _ = env
+    _gh, ctx, _ = env
     ctx.assignments.delete("grupo-test", "lab-2")
     ctx.assignments.upsert("grupo-test", "old-lab", f"{ORG}/prog-lab-2", "main", True, True)
 

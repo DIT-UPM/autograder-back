@@ -25,13 +25,13 @@ class SaveScores:
         return self.pending.count()
 
     def list_pending(self) -> list[PendingScore]:
-        return self.pending.list()
+        return self.pending.list_all()
 
     def execute(self) -> dict[tuple[str, str, str], SaveStatus]:
         """Writes what is pending. Returns {(classroom, assignment, user): status}."""
         with self._lock:
             by_classroom: dict[str, list[PendingScore]] = {}
-            for row in self.pending.list():
+            for row in self.pending.list_all():
                 by_classroom.setdefault(row.classroom, []).append(row)
             statuses: dict[tuple[str, str, str], SaveStatus] = {}
             errors = []

@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from autograder.infrastructure.classroom50 import scores_file as publish
-
 from conftest import SOLUTION, template_files
 
 SCHEMAS = os.environ.get("CLASSROOM50_SCHEMAS")  # schemas/ folder of a classroom50 clone
@@ -118,8 +117,8 @@ def test_conflict_on_write_retries(env, monkeypatch):
 def test_apply_score_over_autograded_submission():
     scores = {"schema": "classroom50/scores/v1", "assignments": {"t": {"type": "individual",
               "entries": [{"owner": "Ana", "submissions": [
-                  {"submission": "submit/2026-01-01T00-00-00Z-abc", "datetime": "2026-01-01T00:00:00Z",
-                   "score": 1}]}]}}}
+                  {"submission": "submit/2026-01-01T00-00-00Z-abc",
+                   "datetime": "2026-01-01T00:00:00Z", "score": 1}]}]}}}
     record = {"owner": "ana", "submission": publish.SUBMISSION_PREFIX + "x",
               "datetime": "2026-01-02T00:00:00Z", "score": 3, "assignment": "t"}
     assert publish.apply_score(scores, "t", "individual", record) == "updated"
@@ -128,7 +127,8 @@ def test_apply_score_over_autograded_submission():
 
 
 def test_scores_from_earlier_versions_are_not_teacher_scores():
-    scores = {"assignments": {"t": {"type": "individual", "entries": [{"owner": "ana", "submissions": [
+    scores = {"assignments": {"t": {"type": "individual", "entries": [{"owner": "ana",
+                                                                        "submissions": [
         {"submission": "submit/manual-corrector-2026-01-01T00-00-00Z",
          "datetime": "2026-01-01T00:00:00Z", "score": 1}]}]}}}
     record = {"owner": "ana", "submission": publish.SUBMISSION_PREFIX + "x",

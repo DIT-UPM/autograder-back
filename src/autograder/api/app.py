@@ -9,8 +9,7 @@ from fastapi import FastAPI
 
 from ..version import SERVICE_NAME, VERSION
 from . import errors
-from .routers import (assignments_router, default_router, grading_router, jobs_router,
-                      scores_router)
+from .routers import assignments_router, default_router, grading_router, jobs_router, scores_router
 from .tags import TAGS_METADATA
 
 DESCRIPTION = """

@@ -23,7 +23,7 @@ def list_jobs(services: ServicesDep, classroom: str | None = None,
               status_: Literal["queued", "grading", "done", "error"] | None = Query(
                   None, alias="status"),
               limit: int = Query(100, ge=1, le=1000)) -> list[JobOut]:
-    return [job_out(j) for j in services.query_jobs.list(classroom, assignment, user, status_,
+    return [job_out(j) for j in services.query_jobs.find(classroom, assignment, user, status_,
                                                          limit)]
 
 

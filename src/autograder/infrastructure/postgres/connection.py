@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -28,14 +28,12 @@ class PostgresStore:
 
     def _one(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
         with self.pool.connection() as conn:
-            row: dict[str, Any] | None = conn.execute(sql, params).fetchone()  # type: ignore[arg-type,assignment]
-        return row
+            return cast(dict[str, Any] | None, conn.execute(sql, params).fetchone())
 
     def _all(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
-            rows: list[dict[str, Any]] = conn.execute(sql, params).fetchall()  # type: ignore[arg-type,assignment]
-        return rows
+            return cast(list[dict[str, Any]], conn.execute(sql, params).fetchall())
 
     def _run(self, sql: str, params: tuple[Any, ...] = ()) -> int:
         with self.pool.connection() as conn:
-            return conn.execute(sql, params).rowcount  # type: ignore[arg-type]
+            return conn.execute(sql, params).rowcount

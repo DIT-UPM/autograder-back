@@ -5,6 +5,8 @@ Each entry of MIGRATIONS upgrades the schema by one version. Append only: never 
 that has been released, add a new one."""
 from __future__ import annotations
 
+from typing import Any, cast
+
 from psycopg_pool import ConnectionPool
 
 MIGRATIONS = [
@@ -79,7 +81,8 @@ def migrate(pool: ConnectionPool) -> int:
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(4242)")  # one migrator at a time
         conn.execute("CREATE TABLE IF NOT EXISTS schema_version (version integer NOT NULL)")
-        row = conn.execute("SELECT version FROM schema_version").fetchone()
+        row = cast(dict[str, Any] | None,
+                   conn.execute("SELECT version FROM schema_version").fetchone())
         version = row["version"] if row else 0
         if not row:
             conn.execute("INSERT INTO schema_version VALUES (0)")

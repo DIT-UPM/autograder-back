@@ -15,7 +15,7 @@ def _assignment(row: dict[str, Any]) -> Assignment:
 
 
 class PostgresAssignmentStore(PostgresStore, AssignmentStore):
-    def list(self) -> list[Assignment]:
+    def list_all(self) -> list[Assignment]:
         return [_assignment(r) for r in
                 self._all("SELECT * FROM assignments ORDER BY classroom, slug")]
 

@@ -7,8 +7,16 @@ from ..auth import require_token
 from ..dependencies import ServicesDep
 from ..errors import ERROR_RESPONSES
 from ..presenters import assignment_out, student_out, sync_item_out
-from ..schemas import (AssignmentIn, AssignmentOut, HiddenTestsIn, HiddenTestsOut, StudentOut,
-                       SyncItemOut, SyncRequest, WatchIn)
+from ..schemas import (
+    AssignmentIn,
+    AssignmentOut,
+    HiddenTestsIn,
+    HiddenTestsOut,
+    StudentOut,
+    SyncItemOut,
+    SyncRequest,
+    WatchIn,
+)
 from ..tags import ASSIGNMENTS_TAG, BASE_ASSIGNMENTS_ENDPOINT
 
 assignments_router = APIRouter(prefix=BASE_ASSIGNMENTS_ENDPOINT, tags=[ASSIGNMENTS_TAG],
@@ -21,7 +29,7 @@ ITEM = "/{classroom}/{assignment}"
 @assignments_router.get("", response_model=list[AssignmentOut],
                         summary="List the assignments graded by this service")
 def list_assignments(services: ServicesDep) -> list[AssignmentOut]:
-    return [assignment_out(a) for a in services.assignments.list()]
+    return [assignment_out(a) for a in services.assignments.list_all()]
 
 
 @assignments_router.post(

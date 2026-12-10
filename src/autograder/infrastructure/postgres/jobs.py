@@ -64,10 +64,11 @@ class PostgresJobStore(PostgresStore, JobStore):
         row = self._one("SELECT * FROM jobs WHERE id = %s", (ident,))
         return Job(**row) if row else None
 
-    def list(self, classroom: str | None = None, slug: str | None = None,
+    def find(self, classroom: str | None = None, slug: str | None = None,
              username: str | None = None, status: str | None = None,
              limit: int = 100) -> list[Job]:
-        conditions, params = [], []
+        conditions: list[str] = []
+        params: list[Any] = []
         for column, value in (("classroom", classroom), ("slug", slug), ("status", status)):
             if value:
                 conditions.append(f"{column} = %s")

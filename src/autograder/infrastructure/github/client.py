@@ -16,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterator
-from typing import Any, Optional
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -44,9 +44,9 @@ class GitHub:
 
     # ─── Requests ────────────────────────────────────────────────────────────
 
-    def _request(self, method: str, url: str, body: Optional[bytes] = None,
+    def _request(self, method: str, url: str, body: bytes | None = None,
                  content_type: str = "application/json",
-                 accept: str = "application/vnd.github+json") -> tuple[int, dict, bytes]:
+                 accept: str = "application/vnd.github+json") -> tuple[int, dict[str, str], bytes]:
         if not url.startswith("http"):
             url = f"{self.api}{url}"
         headers = {
@@ -69,8 +69,8 @@ class GitHub:
                 remaining = exc.headers.get("x-ratelimit-remaining")
                 if status in (403, 429) and (remaining == "0" or exc.headers.get("retry-after")):
                     retry_after = exc.headers.get("retry-after")
-                    pause = float(retry_after) if retry_after else max(
-                        1.0, float(exc.headers.get("x-ratelimit-reset", time.time() + 60)) - time.time())
+                    reset = float(exc.headers.get("x-ratelimit-reset", time.time() + 60))
+                    pause = float(retry_after) if retry_after else max(1.0, reset - time.time())
                     log.warning("GitHub API rate limit; waiting %.0f s", pause)
                     time.sleep(min(pause, 900))
                     continue
@@ -105,7 +105,7 @@ class GitHub:
 
     def paginate(self, path: str, **params: Any) -> Iterator[Any]:
         params.setdefault("per_page", 100)
-        url: Optional[str] = f"{path}?{urllib.parse.urlencode(params)}"
+        url: str | None = f"{path}?{urllib.parse.urlencode(params)}"
         while url:
             _, headers, data = self._request("GET", url)
             yield from json.loads(data)
@@ -120,7 +120,7 @@ class GitHub:
         return data
 
     def read_file(self, owner: str, repo: str, path: str,
-                  ref: Optional[str] = None) -> tuple[str, str]:
+                  ref: str | None = None) -> tuple[str, str]:
         """(content, blob sha). Uses the blobs API if the file is larger than 1 MB."""
         params = {"ref": ref} if ref else {}
         info = self.get(f"/repos/{owner}/{repo}/contents/{urllib.parse.quote(path)}", **params)
@@ -130,17 +130,19 @@ class GitHub:
         return base64.b64decode(blob["content"]).decode("utf-8"), info["sha"]
 
     def write_file(self, owner: str, repo: str, path: str, content: str,
-                   message: str, sha: Optional[str]) -> dict:
+                   message: str, sha: str | None) -> dict[str, Any]:
         """One commit with the file. Raises `Conflict` if `sha` is no longer the current one."""
-        data: dict = {"message": message,
+        data: dict[str, Any] = {"message": message,
                       "content": base64.b64encode(content.encode("utf-8")).decode("ascii")}
         if sha:
             data["sha"] = sha
-        return self.send("PUT", f"/repos/{owner}/{repo}/contents/{urllib.parse.quote(path)}",
-                         data)
+        result: dict[str, Any] = self.send(
+            "PUT", f"/repos/{owner}/{repo}/contents/{urllib.parse.quote(path)}", data)
+        return result
 
     def upload_asset(self, upload_url: str, name: str, data: bytes,
-                     content_type: str = "application/json") -> dict:
+                     content_type: str = "application/json") -> dict[str, Any]:
         url = re.sub(r"\{.*\}$", "", upload_url) + "?" + urllib.parse.urlencode({"name": name})
         _, _, resp = self._request("POST", url, data, content_type=content_type)
-        return json.loads(resp)
+        result: dict[str, Any] = json.loads(resp)
+        return result

@@ -48,7 +48,7 @@ class SyncAssignments:
             except (ClassroomNotFound, ExternalServiceError) as exc:
                 raise ClassroomNotFound(f"classroom {room} not found in {self.platform.name}: "
                                         f"{exc.message}", classroom=room) from None
-            current = {a.slug: a for a in store.list() if a.classroom == room}
+            current = {a.slug: a for a in store.list_all() if a.classroom == room}
             gradable = set()
             for declared in declared_list:
                 slug = declared.slug

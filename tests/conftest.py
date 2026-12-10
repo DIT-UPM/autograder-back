@@ -15,7 +15,6 @@ import pytest
 from autograder.bootstrap import build_container
 from autograder.infrastructure.postgres.migrations import migrate
 from autograder.infrastructure.settings import Settings
-
 from fake_github import FakeGitHub
 
 ORG = "PROG-GITT-UPM"

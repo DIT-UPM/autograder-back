@@ -15,8 +15,15 @@ from ...domain.submission import Submission
 from ...version import VERSION
 from .. import messages
 from ..errors import GradingError
-from ..ports import (ClassroomPlatform, Clock, CodeHost, LanguagePlugin, PendingScoreStore,
-                     Sandbox, Workspace)
+from ..ports import (
+    ClassroomPlatform,
+    Clock,
+    CodeHost,
+    LanguagePlugin,
+    PendingScoreStore,
+    Sandbox,
+    Workspace,
+)
 
 log = logging.getLogger(__name__)
 

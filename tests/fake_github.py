@@ -95,13 +95,14 @@ class FakeGitHub:
                 gh.requests.append(("GET", u.path))
                 org = gh.org
                 if u.path == f"/orgs/{org}/repos":
-                    repos = sorted(gh.repos.items(), key=lambda kv: kv[1]["pushed_at"], reverse=True)
+                    repos = sorted(gh.repos.items(), key=lambda kv: kv[1]["pushed_at"],
+                                   reverse=True)
                     per_page, page = int(q.get("per_page", 30)), int(q.get("page", 1))
                     chunk = repos[(page - 1) * per_page: page * per_page]
                     headers = {}
                     if page * per_page < len(repos):
-                        headers["Link"] = (f'<{gh.url}{u.path}?per_page={per_page}&page={page + 1}>;'
-                                           ' rel="next"')
+                        following = f"{gh.url}{u.path}?per_page={per_page}&page={page + 1}"
+                        headers["Link"] = f'<{following}>; rel="next"'
                     return self._json(200, [{"name": n, "pushed_at": r["pushed_at"]}
                                             for n, r in chunk], headers)
                 m = re.fullmatch(rf"/repos/{org}/([^/]+)(/.*)?", u.path)

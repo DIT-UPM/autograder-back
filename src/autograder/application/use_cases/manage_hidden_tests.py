@@ -6,8 +6,13 @@ from dataclasses import replace
 from typing import Any
 
 from ...domain.assignment import Assignment
-from ..errors import (ExternalServiceError, HiddenTestNameClash, InvalidTests,
-                      TemplateConfigError, TemplateUnavailable)
+from ..errors import (
+    ExternalServiceError,
+    HiddenTestNameClash,
+    InvalidTests,
+    TemplateConfigError,
+    TemplateUnavailable,
+)
 from ..ports import AssignmentStore, LanguagePlugin, Workspace
 from .manage_assignments import not_configured
 

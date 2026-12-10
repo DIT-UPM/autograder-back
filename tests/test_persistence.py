@@ -29,7 +29,7 @@ def test_hidden_tests_count_but_are_not_shown(env):
 
 
 def test_changing_hidden_tests_grades_again(env):
-    gh, ctx, assignment = env
+    _gh, ctx, assignment = env
     assert ctx.services.grade_submission.execute(assignment, "ana")["status"] == "graded"
     assert ctx.services.grade_submission.execute(assignment, "ana")["status"] == "already graded"
     assignment = ctx.assignments.set_hidden_tests("grupo-test", "lab-2", HIDDEN[:1])
@@ -37,7 +37,7 @@ def test_changing_hidden_tests_grades_again(env):
 
 
 def test_pending_scores_survive_a_restart(env, settings):
-    gh, ctx, assignment = env
+    _gh, ctx, assignment = env
     ctx.services.grade_submission.execute(assignment, "ana")
     ctx.close()                                   # the service stops before saving
     restarted = build_container(settings)         # ...and starts again
@@ -48,7 +48,7 @@ def test_pending_scores_survive_a_restart(env, settings):
 
 
 def test_interrupted_jobs_are_queued_again(env, settings):
-    gh, ctx, assignment = env
+    _gh, ctx, _assignment = env
     ident = ctx.jobs.enqueue("grupo-test", "lab-2", "ana")
     assert ctx.jobs.claim().id == ident           # a worker takes it...
     ctx.close()                                   # ...and the service dies half-way
@@ -59,7 +59,7 @@ def test_interrupted_jobs_are_queued_again(env, settings):
 
 
 def test_one_queued_job_per_student(env):
-    gh, ctx, assignment = env
+    _gh, ctx, assignment = env
     enqueue = ctx.services.enqueue_job
     assert enqueue.execute(assignment, "ana")
     assert enqueue.execute(assignment, "ANA") is None     # same student, already waiting

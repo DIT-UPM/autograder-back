@@ -56,7 +56,7 @@ def apply_score(scores: dict[str, Any], slug: str, assignment_type: str, record:
                    and not (_is_own(s) and s.get("datetime", "") > record["datetime"])]
         entries[i] = {**entry, "owner": entry.get("owner") or record["owner"],
                       "override": True,
-                      "submissions": [record] + earlier[:MAX_HISTORY - 1]}
+                      "submissions": [record, *earlier[:MAX_HISTORY - 1]]}
         return "updated"
     entries.append({"owner": record["owner"], "override": True, "submissions": [record]})
     return "new"
