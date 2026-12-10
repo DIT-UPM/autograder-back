@@ -182,7 +182,6 @@ def test_v5_hidden_tests_run_on_a_pristine_copy(attack):
 
 # ─── V6: a forged Release that makes the grader skip a commit ──────────────────────────────
 
-@vulnerable("V6")
 def test_v6_a_forged_release_does_not_stop_grading(attack, env):
     gh, ctx, _ = env
     repo = f"{CLASSROOM}-{ASSIGNMENT}-eve"

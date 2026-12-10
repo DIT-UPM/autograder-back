@@ -24,6 +24,7 @@ from .infrastructure.github.code_host import GitHubCodeHost
 from .infrastructure.local.sandbox import LocalSandbox
 from .infrastructure.postgres.assignments import PostgresAssignmentStore
 from .infrastructure.postgres.connection import create_pool
+from .infrastructure.postgres.graded_commits import PostgresGradedCommitStore
 from .infrastructure.postgres.jobs import PostgresJobStore
 from .infrastructure.postgres.migrations import migrate
 from .infrastructure.postgres.pending_scores import PostgresPendingScoreStore
@@ -72,6 +73,7 @@ def build_container(settings: Settings) -> Container:
     assignments = PostgresAssignmentStore(pool)
     jobs = PostgresJobStore(pool)
     pending = PostgresPendingScoreStore(pool)
+    graded = PostgresGradedCommitStore(pool)
 
     github = GitHub(settings.github_token, api=settings.github_api, web=settings.github_web)
     code_host = GitHubCodeHost(github, settings.organization, web=settings.github_web)
@@ -83,7 +85,7 @@ def build_container(settings: Settings) -> Container:
 
     services = build_services(platform=platform, code_host=code_host, workspace=workspace,
                               sandbox=sandbox, plugin=plugin, assignments=assignments, jobs=jobs,
-                              pending_scores=pending, clock=clock)
+                              pending_scores=pending, graded=graded, clock=clock)
     background = BackgroundService(services, settings.workers, settings.save_every,
                                    settings.watch_tick)
     return Container(settings=settings, services=services, github=github, pool=pool,

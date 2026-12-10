@@ -7,7 +7,7 @@ from typing import Any
 
 from ...domain.assignment import Assignment
 from ...domain.job import Job
-from ...domain.score import PendingScore
+from ...domain.score import GradedCommit, PendingScore
 
 
 class Store(ABC):
@@ -102,3 +102,13 @@ class PendingScoreStore(Store):
 
     @abstractmethod
     def count(self) -> int: ...
+
+
+class GradedCommitStore(Store):
+    @abstractmethod
+    def find(self, repo: str, sha: str, fingerprint: str) -> GradedCommit | None:
+        """The last grading of this commit with these tests, if any."""
+
+    @abstractmethod
+    def add(self, graded: GradedCommit) -> None:
+        """Records a grading; a later one of the same commit and tests replaces it."""

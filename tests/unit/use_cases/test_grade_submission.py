@@ -126,3 +126,14 @@ def test_dry_grading_publishes_nothing(world):
     summary = world.services.grade_submission.execute(assignment, "ana", publish_result=False)
     assert summary["points"] == 3
     assert world.code_host.published == [] and world.pending.count() == 0
+
+
+def test_already_graded_comes_from_the_graders_own_record(world):
+    assignment = world.configure(publish_release=False)          # no Release to look at
+    world.code_host.push("room-lab-ana")
+    world.services.grade_submission.execute(assignment, "ana")
+    again = world.services.grade_submission.execute(assignment, "ana")
+    assert again["status"] == "already graded" and again["points"] == 2
+    assert again["release"] is None
+    [record] = world.graded.items.values()
+    assert (record.repo, record.username, record.points) == ("org/room-lab-ana", "ana", 2)

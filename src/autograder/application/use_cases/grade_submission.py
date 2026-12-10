@@ -10,7 +10,7 @@ from typing import Any
 
 from ...domain.assignment import Assignment
 from ...domain.grading import GradingResult, TestSpec, is_late
-from ...domain.score import GradingReport
+from ...domain.score import GradedCommit, GradingReport
 from ...domain.submission import Submission
 from ...version import VERSION
 from .. import messages
@@ -19,6 +19,7 @@ from ..ports import (
     ClassroomPlatform,
     Clock,
     CodeHost,
+    GradedCommitStore,
     LanguagePlugin,
     PendingScoreStore,
     Sandbox,
@@ -42,13 +43,14 @@ def tests_fingerprint(base: str, hidden: list[dict[str, Any]] | None) -> str:
 class GradeSubmission:
     def __init__(self, platform: ClassroomPlatform, code_host: CodeHost, workspace: Workspace,
                  sandbox: Sandbox, plugin: LanguagePlugin, scores: PendingScoreStore,
-                 clock: Clock, version: str = VERSION) -> None:
+                 graded: GradedCommitStore, clock: Clock, version: str = VERSION) -> None:
         self.platform = platform
         self.code_host = code_host
         self.workspace = workspace
         self.sandbox = sandbox
         self.plugin = plugin
         self.scores = scores
+        self.graded = graded
         self.clock = clock
         self.version = version
 
@@ -80,10 +82,12 @@ class GradeSubmission:
             "classroom": assignment.classroom, "assignment": assignment.slug, "user": user,
             "repo": submission.repo, "commit": submission.sha7, "date": submission.date}
 
-        if publish_result and assignment.publish_release and not force:
-            previous = self.code_host.find_result(submission, fingerprint)
+        repo = f"{submission.commit.owner}/{submission.repo}"
+        if publish_result and not force:
+            previous = self.graded.find(repo, submission.sha, fingerprint)
             if previous:
-                return {**summary, "status": "already graded", "release": previous}
+                return {**summary, "status": "already graded", "points": previous.points,
+                        "max_points": previous.max_points, "release": previous.release_url}
 
         hidden = self.hidden_tests(assignment)
         with self.workspace.prepare(submission, template, assignment.grader_dir,
@@ -129,7 +133,7 @@ class GradeSubmission:
             published = self.code_host.publish_result(
                 submission, messages.release_title(result.points, result.max_points,
                                                    submission.sha7),
-                body, fingerprint, stamp)
+                body, stamp)
             record["release"] = published.url
             self.code_host.attach(published, RESULT_FILE, json.dumps(
                 record, indent=2, ensure_ascii=False).encode("utf-8"))
@@ -144,4 +148,9 @@ class GradeSubmission:
             self.scores.add(assignment.classroom, assignment.slug, declared.mode, score,
                             force=force)
             summary["score"] = "pending save"
+        self.graded.add(GradedCommit(
+            repo=repo, sha=submission.sha, fingerprint=fingerprint,
+            classroom=assignment.classroom, slug=assignment.slug, username=user,
+            points=result.points, max_points=result.max_points,
+            release_url=summary.get("release")))
         return summary

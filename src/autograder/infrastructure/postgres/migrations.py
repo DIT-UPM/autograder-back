@@ -73,6 +73,23 @@ MIGRATIONS = [
     );
     CREATE UNIQUE INDEX pending_scores_owner ON pending_scores (classroom, slug, lower(owner));
     """,
+    # 2: the grader's own record of what it graded, which decides "already graded" (never the
+    # Releases in the student's repository, which the student can forge).
+    """
+    CREATE TABLE graded_commits (
+        repo         text NOT NULL,
+        sha          text NOT NULL,
+        fingerprint  text NOT NULL,
+        classroom    text NOT NULL,
+        slug         text NOT NULL,
+        username     text NOT NULL,
+        points       integer NOT NULL,
+        max_points   integer NOT NULL,
+        release_url  text,
+        graded_at    timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (repo, sha, fingerprint)
+    );
+    """,
 ]
 
 

@@ -22,6 +22,7 @@ from autograder.application.ports import (
     ClassroomPlatform,
     Clock,
     CodeHost,
+    GradedCommitStore,
     JobStore,
     LanguagePlugin,
     PendingScoreStore,
@@ -33,7 +34,7 @@ from autograder.application.ports import (
 from autograder.domain.assignment import Assignment, DeclaredAssignment, TemplateRef
 from autograder.domain.grading import Execution, GradingResult, TestOutcome, TestSpec
 from autograder.domain.job import Job
-from autograder.domain.score import GradingReport, PendingScore, SaveStatus
+from autograder.domain.score import GradedCommit, GradingReport, PendingScore, SaveStatus
 from autograder.domain.submission import (
     Commit,
     PreparedSubmission,
@@ -184,6 +185,20 @@ class MemoryJobs(JobStore):
         return {s: sum(j.status == s for j in self.items.values()) for s in ("queued", "grading")}
 
 
+class MemoryGradedCommits(GradedCommitStore):
+    def __init__(self) -> None:
+        self.items: dict[tuple[str, str, str], GradedCommit] = {}
+
+    def ping(self) -> bool:
+        return True
+
+    def find(self, repo: str, sha: str, fingerprint: str) -> GradedCommit | None:
+        return self.items.get((repo, sha, fingerprint))
+
+    def add(self, graded: GradedCommit) -> None:
+        self.items[(graded.repo, graded.sha, graded.fingerprint)] = graded
+
+
 class MemoryPendingScores(PendingScoreStore):
     def __init__(self) -> None:
         self.items: dict[tuple[str, str, str], PendingScore] = {}
@@ -266,7 +281,6 @@ class FakePlatform(ClassroomPlatform):
 class FakeCodeHost(CodeHost):
     def __init__(self) -> None:
         self.commits: dict[str, Commit] = {}
-        self.results: dict[tuple[str, str], str] = {}     # (sha, fingerprint) → url
         self.published: list[dict[str, Any]] = []
         self.attachments: dict[str, dict[str, bytes]] = {}
 
@@ -288,15 +302,11 @@ class FakeCodeHost(CodeHost):
     def download(self, repo: str, sha: str, dest: Path) -> None:
         dest.mkdir(parents=True, exist_ok=True)
 
-    def find_result(self, submission: Submission, fingerprint: str) -> str | None:
-        return self.results.get((submission.sha, fingerprint))
-
-    def publish_result(self, submission: Submission, title: str, body: str, fingerprint: str,
+    def publish_result(self, submission: Submission, title: str, body: str,
                        stamp: str) -> PublishedResult:
         url = f"https://host/org/{submission.repo}/releases/{len(self.published) + 1}"
         self.published.append({"repo": submission.repo, "title": title, "body": body,
-                               "fingerprint": fingerprint, "stamp": stamp, "url": url})
-        self.results[(submission.sha, fingerprint)] = url
+                               "stamp": stamp, "url": url})
         return PublishedResult(url=url, handle=url)
 
     def attach(self, published: PublishedResult, name: str, data: bytes) -> None:

@@ -32,11 +32,7 @@ class CodeHost(ABC):
         """Extracts `owner/repo` at `sha` into `dest`, safely (nothing outside `dest`)."""
 
     @abstractmethod
-    def find_result(self, submission: Submission, fingerprint: str) -> str | None:
-        """URL of a result already published for this commit with these tests, if any."""
-
-    @abstractmethod
-    def publish_result(self, submission: Submission, title: str, body: str, fingerprint: str,
+    def publish_result(self, submission: Submission, title: str, body: str,
                        stamp: str) -> PublishedResult:
         """Publishes a result for the student (a Release on the graded commit)."""
 

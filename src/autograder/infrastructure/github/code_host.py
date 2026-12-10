@@ -13,7 +13,7 @@ from pathlib import Path
 from ...application.ports import CodeHost, PublishedResult
 from ...domain.submission import Commit, Submission
 from .client import GitHub, GitHubError
-from .errors import external, github_errors
+from .errors import github_errors
 
 TAG_PREFIX = "grading/"
 
@@ -41,10 +41,6 @@ def extract_tarball(data: bytes, dest: Path) -> None:
                 continue  # links are not needed for grading and are a way out
             members.append(m)
         tar.extractall(dest, members=members, filter="data")
-
-
-def fingerprint_marker(fingerprint: str) -> str:
-    return f"<!-- grader:fingerprint={fingerprint} -->"
 
 
 class GitHubCodeHost(CodeHost):
@@ -86,24 +82,7 @@ class GitHubCodeHost(CodeHost):
             data = self.gh.download_tarball(owner, name, sha)
         extract_tarball(data, dest)
 
-    def find_result(self, submission: Submission, fingerprint: str) -> str | None:
-        """The Release of an earlier grading run of the same commit with the same tests."""
-        try:
-            releases = self.gh.get(f"/repos/{submission.commit.owner}/{submission.repo}/releases",
-                                   per_page=50)
-        except GitHubError as exc:
-            if exc.status == 404:
-                return None
-            raise external(exc) from None
-        for r in releases:
-            tag = r.get("tag_name", "")
-            if (tag.startswith(TAG_PREFIX) and tag.endswith(f"-{submission.sha7}")
-                    and fingerprint_marker(fingerprint) in (r.get("body") or "")):
-                url: str = r["html_url"]
-                return url
-        return None
-
-    def publish_result(self, submission: Submission, title: str, body: str, fingerprint: str,
+    def publish_result(self, submission: Submission, title: str, body: str,
                        stamp: str) -> PublishedResult:
         """Creates a Release (and its tag) on the graded commit."""
         tag = f"{TAG_PREFIX}{stamp.replace(':', '-')}-{submission.sha7}"
@@ -113,7 +92,7 @@ class GitHubCodeHost(CodeHost):
                     "tag_name": tag,
                     "target_commitish": submission.sha,
                     "name": title,
-                    "body": f"{body}\n\n{fingerprint_marker(fingerprint)}",
+                    "body": body,
                     "make_latest": "true",
                 })
         return PublishedResult(url=release["html_url"], handle=release["upload_url"])

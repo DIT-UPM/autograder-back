@@ -17,6 +17,7 @@ from unit.fakes import (
     FakeWorkspace,
     FixedClock,
     MemoryAssignments,
+    MemoryGradedCommits,
     MemoryJobs,
     MemoryPendingScores,
     declared,
@@ -29,6 +30,7 @@ class World:
     assignments: MemoryAssignments
     jobs: MemoryJobs
     pending: MemoryPendingScores
+    graded: MemoryGradedCommits
     platform: FakePlatform
     code_host: FakeCodeHost
     workspace: FakeWorkspace
@@ -49,12 +51,13 @@ class World:
 def world(tmp_path: Path) -> World:
     clock = FixedClock()
     parts = dict(clock=clock, assignments=MemoryAssignments(clock), jobs=MemoryJobs(),
-                 pending=MemoryPendingScores(), platform=FakePlatform(),
+                 pending=MemoryPendingScores(), graded=MemoryGradedCommits(),
+                 platform=FakePlatform(),
                  code_host=FakeCodeHost(), workspace=FakeWorkspace(tmp_path),
                  sandbox=FakeSandbox(), plugin=FakePlugin())
     services = build_services(
         platform=parts["platform"], code_host=parts["code_host"],
         workspace=parts["workspace"], sandbox=parts["sandbox"], plugin=parts["plugin"],
         assignments=parts["assignments"], jobs=parts["jobs"], pending_scores=parts["pending"],
-        clock=clock)
+        graded=parts["graded"], clock=clock)
     return World(**parts, services=services)  # type: ignore[arg-type]
