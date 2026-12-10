@@ -8,7 +8,7 @@ import pytest
 
 from autograder.student import engine
 
-FIXTURES = Path(__file__).parent / "fixtures" / "template_graded_exercise"
+FIXTURES = Path(__file__).parents[1] / "fixtures" / "template_graded_exercise"
 TEMPLATE = FIXTURES / "template"
 
 

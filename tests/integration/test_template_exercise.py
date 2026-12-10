@@ -11,7 +11,7 @@ from autograder.domain.submission import Template
 from autograder.infrastructure.filesystem.workspace import prepare_folder, read_settings
 from autograder.student import engine
 
-FIXTURE = Path(__file__).parent / "fixtures" / "template_graded_exercise"
+FIXTURE = Path(__file__).parents[1] / "fixtures" / "template_graded_exercise"
 TEMPLATE = FIXTURE / "template"
 SOLUTION = FIXTURE / "solution"
 

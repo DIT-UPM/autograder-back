@@ -14,21 +14,7 @@ from psycopg_pool import ConnectionPool
 
 from .api.app import create_api
 from .application.ports import Sandbox
-from .application.services import Services
-from .application.use_cases.check_assignment import CheckAssignment
-from .application.use_cases.enqueue_job import EnqueueJob
-from .application.use_cases.grade_submission import GradeSubmission
-from .application.use_cases.list_students import ListStudents
-from .application.use_cases.manage_assignments import ManageAssignments
-from .application.use_cases.manage_hidden_tests import ManageHiddenTests
-from .application.use_cases.process_next_job import ProcessNextJob
-from .application.use_cases.query_jobs import QueryJobs
-from .application.use_cases.recover_interrupted_work import RecoverInterruptedWork
-from .application.use_cases.request_grading import RequestGrading
-from .application.use_cases.save_scores import SaveScores
-from .application.use_cases.service_health import ServiceHealth
-from .application.use_cases.sync_assignments import SyncAssignments
-from .application.use_cases.watch_pushes import WatchPushes
+from .application.services import Services, build_services
 from .infrastructure.background import BackgroundService
 from .infrastructure.classroom50.platform import Classroom50Platform
 from .infrastructure.docker.sandbox import DockerSandbox
@@ -95,24 +81,9 @@ def build_container(settings: Settings) -> Container:
     plugin = PythonPlugin()
     clock = SystemClock()
 
-    check = CheckAssignment(platform, workspace, plugin)
-    enqueue = EnqueueJob(jobs)
-    grade = GradeSubmission(platform, code_host, workspace, sandbox, plugin, pending, clock)
-    services = Services(
-        assignments=ManageAssignments(assignments, check),
-        sync_assignments=SyncAssignments(platform, assignments, check),
-        hidden_tests=ManageHiddenTests(assignments, workspace, plugin),
-        watch_pushes=WatchPushes(assignments, platform, enqueue),
-        list_students=ListStudents(assignments, platform),
-        enqueue_job=enqueue,
-        request_grading=RequestGrading(assignments, platform, enqueue),
-        grade_submission=grade,
-        process_next_job=ProcessNextJob(jobs, assignments, grade),
-        query_jobs=QueryJobs(jobs),
-        save_scores=SaveScores(pending, platform),
-        health=ServiceHealth(assignments, jobs, pending, sandbox),
-        recover=RecoverInterruptedWork(jobs, sandbox),
-    )
+    services = build_services(platform=platform, code_host=code_host, workspace=workspace,
+                              sandbox=sandbox, plugin=plugin, assignments=assignments, jobs=jobs,
+                              pending_scores=pending, clock=clock)
     background = BackgroundService(services, settings.workers, settings.save_every,
                                    settings.watch_tick)
     return Container(settings=settings, services=services, github=github, pool=pool,

@@ -4,6 +4,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .ports import (
+    AssignmentStore,
+    ClassroomPlatform,
+    Clock,
+    CodeHost,
+    JobStore,
+    LanguagePlugin,
+    PendingScoreStore,
+    Sandbox,
+    Workspace,
+)
+from .use_cases.check_assignment import CheckAssignment
 from .use_cases.enqueue_job import EnqueueJob
 from .use_cases.grade_submission import GradeSubmission
 from .use_cases.list_students import ListStudents
@@ -34,3 +46,29 @@ class Services:
     save_scores: SaveScores
     health: ServiceHealth
     recover: RecoverInterruptedWork
+
+
+def build_services(*, platform: ClassroomPlatform, code_host: CodeHost, workspace: Workspace,
+                   sandbox: Sandbox, plugin: LanguagePlugin, assignments: AssignmentStore,
+                   jobs: JobStore, pending_scores: PendingScoreStore, clock: Clock) -> Services:
+    """Wires the use cases to the ports. The composition root gives it the adapters; the unit
+    tests give it fakes."""
+    check = CheckAssignment(platform, workspace, plugin)
+    enqueue = EnqueueJob(jobs)
+    grade = GradeSubmission(platform, code_host, workspace, sandbox, plugin, pending_scores,
+                            clock)
+    return Services(
+        assignments=ManageAssignments(assignments, check),
+        sync_assignments=SyncAssignments(platform, assignments, check),
+        hidden_tests=ManageHiddenTests(assignments, workspace, plugin),
+        watch_pushes=WatchPushes(assignments, platform, enqueue),
+        list_students=ListStudents(assignments, platform),
+        enqueue_job=enqueue,
+        request_grading=RequestGrading(assignments, platform, enqueue),
+        grade_submission=grade,
+        process_next_job=ProcessNextJob(jobs, assignments, grade),
+        query_jobs=QueryJobs(jobs),
+        save_scores=SaveScores(pending_scores, platform),
+        health=ServiceHealth(assignments, jobs, pending_scores, sandbox),
+        recover=RecoverInterruptedWork(jobs, sandbox),
+    )
