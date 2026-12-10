@@ -30,9 +30,10 @@ The deployment (the Compose stack, `.env`, and the setup, backup, restore, stop 
 scripts) is moving to [`DIT-UPM/Autograder`](https://github.com/DIT-UPM/Autograder). Until then,
 the last version of those files is in this repository's history, in commit `2846935`.
 
-Each release publishes two images, `ghcr.io/dit-upm/autograder-back:<version>` (the service) and
-`ghcr.io/dit-upm/autograder-sandbox-python:<version>` (where student code runs, `SANDBOX_IMAGE`),
-and attaches `engine.py` and `check.py` to its GitHub Release.
+Two images are published to GHCR: `ghcr.io/dit-upm/autograder-back` (the service) and
+`ghcr.io/dit-upm/autograder-sandbox-python` (where student code runs, `SANDBOX_IMAGE`). Each
+release is tagged with its version (use these) and attaches `engine.py` and `check.py` to its
+GitHub Release; `latest` follows `main`.
 
 Once running, open `http://localhost:8000/docs`, press **Authorize**, paste `GRADER_API_TOKEN`,
 and every request can be tried from there. `GET /health` (no token) says whether the database, the

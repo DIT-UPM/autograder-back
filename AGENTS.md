@@ -153,8 +153,9 @@ docker build -t grader-sandbox:3.12 sandbox/python
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of the above on every pull request, with Docker and the
-Classroom 50 schemas; a skipped test fails it. A tag `v<version>` matching `pyproject.toml`
-publishes both images to GHCR and a Release with the student-side files (`publish.yml`): tag only
-with the maintainer's approval. In workflows, pin actions by commit SHA, start from
+Classroom 50 schemas; a skipped test fails it. `publish.yml` publishes both images to GHCR on
+every push to `main` (`latest`, `sha-<commit>`), so merging a pull request publishes; a tag
+`v<version>` matching `pyproject.toml` publishes `<version>` and a Release with the student-side
+files: tag only with the maintainer's approval. In workflows, pin actions by commit SHA, start from
 `permissions: {}`, and never interpolate `${{ }}` expressions straight into `run:` scripts (pass
 them through `env:`). Details in `CONTRIBUTING.md`.

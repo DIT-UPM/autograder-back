@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# A tag v<version> runs the whole suite, then publishes both images to GHCR and a GitHub Release
-# with the student-side files. The tag must match the version in pyproject.toml.
+# Publishes both images to GHCR after the whole suite passes:
+# - every push to main: tags `latest` and `sha-<commit>`;
+# - a tag v<version> (it must match pyproject.toml): tags `<version>` and `<major>.<minor>`, and a
+#   GitHub Release with the student-side files.
+# Publishing on every push to main is temporary, until main only changes through pull requests
+# (branch protection): see the plan, section 12.
 name: Publish
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions: {}
@@ -21,24 +26,22 @@ jobs:
       contents: read
 
   check:
-    name: Check the tag
+    name: Check the version
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
     outputs:
-      version: ${{ steps.tag.outputs.version }}
-      prerelease: ${{ steps.tag.outputs.prerelease }}
-      latest: ${{ steps.tag.outputs.latest }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - id: tag
+      - id: version
+        if: github.ref_type == 'tag'
         env:
           TAG: ${{ github.ref_name }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           version="${TAG#v}"
           project=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
@@ -50,18 +53,11 @@ jobs:
             *-*) prerelease=true ;;
             *) prerelease=false ;;
           esac
-          # "latest" only for a final release whose commit is on the default branch.
-          latest=false
-          if [ "$prerelease" = false ] \
-             && git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"; then
-            latest=true
-          fi
           {
             echo "version=$version"
             echo "prerelease=$prerelease"
-            echo "latest=$latest"
           } >> "$GITHUB_OUTPUT"
-          echo "Version $version, prerelease: $prerelease, latest: $latest"
+          echo "Version $version, prerelease: $prerelease"
 
   images:
     name: Publish ${{ matrix.image }}
@@ -95,10 +91,12 @@ jobs:
         with:
           images: ghcr.io/dit-upm/${{ matrix.image }}
           flavor: latest=false
+          # semver tags only apply to tag pushes; latest and sha only to pushes to main.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}},enable=${{ needs.check.outputs.prerelease == 'false' }}
-            type=raw,value=latest,enable=${{ needs.check.outputs.latest == 'true' }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short,enable={{is_default_branch}}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
@@ -112,6 +110,7 @@ jobs:
   release:
     name: GitHub Release with the student-side files
     needs: [check, images]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

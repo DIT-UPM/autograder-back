@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# The full suite on every pull request and on main; publish.yml runs it again before a release.
+# The full suite on every pull request. On main and on tags, publish.yml runs it before publishing.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 permissions: {}
