@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """PostgreSQL: the whole state of the service.
 
 Everything the service needs to resume where it stopped lives here, so copying the database volume

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Publishing a grading result without using GitHub Actions.
 
 1. **Release in the student's repository** (`grading/<date>-<commit>`): the student sees the

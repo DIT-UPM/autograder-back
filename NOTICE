@@ -1,0 +1,16 @@
+autograder-back
+Copyright (c) 2026 Departamento de Ingeniería de Sistemas Telemáticos (DIT), Universidad Politécnica de Madrid
+
+This repository is licensed under the GNU Affero General Public License, version 3 or (at your
+option) any later version (SPDX: AGPL-3.0-or-later). The full text is in LICENSE.
+
+Exception: the student-side files, which are copied into every assignment repository, are
+licensed under the MIT License (SPDX: MIT), so that student work built from an assignment
+template is not bound by the AGPL. The full text is in LICENSES/MIT.txt. These files are:
+
+  - code/src/modules/engine.py   (copied into assignments as .grader/engine.py)
+  - check.py                     (today only in the example assignment:
+                                  code/tests/fixtures/template_graded_exercise/template/check.py)
+
+Each of them carries an "SPDX-License-Identifier: MIT" header. Code under the AGPL must never
+be moved into them.

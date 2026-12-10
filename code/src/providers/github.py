@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Minimal client for the GitHub REST API, without dependencies.
 
 No call in this module triggers GitHub Actions: reading repositories, downloading code, creating

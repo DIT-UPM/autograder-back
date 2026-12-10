@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Request and response models of the API. Their descriptions and examples are what the API docs
 (/docs) show for each endpoint."""
 from __future__ import annotations

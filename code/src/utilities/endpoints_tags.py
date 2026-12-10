@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Endpoints declaration and the tags that group them in the API docs (/docs)
 BASE_ENDPOINT = ""
 

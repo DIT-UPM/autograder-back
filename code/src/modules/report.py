@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """What a grading run produces: `result.json` (classroom50/result/v1 contract) and the text of the
 Release the student sees."""
 from __future__ import annotations

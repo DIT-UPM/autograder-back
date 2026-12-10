@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Assignments: checking one before it is saved, and syncing them with Classroom 50.
 
 Classroom 50 keeps its configuration in the `classroom50` repository of the organization: one

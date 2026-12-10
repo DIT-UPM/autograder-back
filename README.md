@@ -1,8 +1,8 @@
-# auto-grader
+# autograder-back
 
 A service that grades the course's Python assignments on our own servers and records the scores in
-Classroom 50, without GitHub Actions. It starts with `docker compose up -d` and waits for
-requests; its API is documented, and can be tried, at `/docs`.
+Classroom 50, without GitHub Actions. It waits for requests; its API is documented, and can be
+tried, at `/docs`.
 
 GitHub only stores the repositories. Classroom 50 is still the interface: enrollment, accepting
 the assignment, the submissions page and the score export. Student code runs here, each submission
@@ -18,41 +18,19 @@ student ── push ──▶ student repo (no workflows: spends no minutes)
            └─▶ score in classroom50/<classroom>/scores.json (what Classroom 50 sees)
 ```
 
-> **Keep this repository private.** `code/tests/fixtures/lab_02/solution/` holds the reference
-> solutions of lab 2.
-
 Conventions for working on this repository (language, layout, the shared engine, tests) are in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Running it
 
-Requires a Linux machine with Docker and the Compose plugin.
+The deployment (the Compose stack, `.env`, and the setup, backup, restore, stop and destroy
+scripts) is moving to [`DIT-UPM/Autograder`](https://github.com/DIT-UPM/Autograder), and the
+images will be published to GHCR. Until then, the last version of those files is in this
+repository's history, in commit `2846935`.
 
-```bash
-git clone https://github.com/PROG-GITT-UPM/auto-grader.git && cd auto-grader
-scripts/setup.sh              # creates .env and the data folders
-nano .env                     # fill in the GitHub token, the API token and the passwords
-docker compose up -d --build
-```
-
-Open `http://localhost:8000/docs`, press **Authorize**, paste `GRADER_API_TOKEN`, and every
-request can be tried from there. `GET /health` (no token) says whether the database and the
-sandbox image are ready.
-
-What starts:
-
-| Service | What it is |
-|---|---|
-| `grader` | The API and the background workers (port 8000, on 127.0.0.1 by default: see `GRADER_BIND`). |
-| `postgres` | PostgreSQL 16 with all the state, in the host folder `POSTGRES_DATA_DIR` (default `./data/postgres`). |
-| `docker-proxy` | Lets the grader create sandbox containers without giving it the Docker socket. |
-| `sandbox` | Not a running service: it builds the `grader-sandbox:3.12` image that grading containers are created from. |
-| `pgadmin` | Optional database console: `docker compose --profile admin up -d`, at `http://localhost:8080`. |
-
-To reach the API from another computer, either keep `GRADER_BIND=127.0.0.1` and use an SSH tunnel
-(`ssh -L 8000:localhost:8000 server`), or set `GRADER_BIND=0.0.0.0` and put HTTPS in front (a
-reverse proxy such as nginx or Caddy). The API token travels in every request, so do not expose it
-over plain HTTP.
+Once running, open `http://localhost:8000/docs`, press **Authorize**, paste `GRADER_API_TOKEN`,
+and every request can be tried from there. `GET /health` (no token) says whether the database and
+the sandbox image are ready.
 
 ### The GitHub token
 
@@ -104,7 +82,7 @@ It reads the assignments declared in Classroom 50 and:
 An assignment can also be added or changed by hand:
 
 ```
-PUT /assignments/{classroom}/{assignment}       {"template": "PROG-GITT-UPM/prog-lab-2"}
+PUT /assignments/{classroom}/{assignment}       {"template": "my-org/my-assignment"}
 ```
 
 `classroom` and `assignment` are the Classroom 50 slugs. Before saving, the service checks that the
@@ -178,57 +156,13 @@ Classroom 50 code of 5 November 2026 (commit `b6d81a4`). If Classroom 50 changes
 ## Stopping, moving and backing up
 
 All the state is in PostgreSQL: the assignments, their hidden tests and watch settings, the queue,
-the grading history and the scores not yet written to Classroom 50. Its data lives in the host
-folder `POSTGRES_DATA_DIR`; the other folders (`PGADMIN_DATA_DIR`, `BACKUP_DIR`) are also set in
-`.env`. The grader's own work folder is a cache inside its container and is not kept.
+the grading history and the scores not yet written to Classroom 50. The grader's own work folder
+is a cache inside its container and is not kept. Stopping and starting resumes where it was: jobs
+left half-way are queued again, pending scores are written on the next round, and watching
+continues from the last push it saw.
 
-- **Stopping and starting** resumes where it was: jobs left half-way are queued again, pending
-  scores are written on the next round, and watching continues from the last push it saw.
-
-  ```bash
-  scripts/stop.sh              # stop (scripts/stop.sh --backup makes a backup first)
-  docker compose up -d         # start again
-  ```
-
-  `stop.sh` stops the grader first, so it can write the pending scores while the database is still
-  up, and removes any grading container left half-way. A reboot also works: the containers start
-  again on their own.
-- **Backups:**
-
-  ```bash
-  scripts/backup.sh                # dump into BACKUP_DIR, keeping the newest BACKUP_KEEP
-  scripts/backup.sh --with-env     # also a copy of .env (the secrets)
-  ```
-
-  It can run while the service is working. To run it every night, add to the crontab of a user
-  that can use Docker: `0 3 * * * /path/to/auto-grader/scripts/backup.sh`. Dumps contain the hidden
-  tests: keep them as private as the repository.
-- **Restoring** replaces the current state with a dump. It stops the grader, restores and starts it
-  again:
-
-  ```bash
-  scripts/restore.sh data/backups/grader-20261110-030000Z.dump
-  ```
-
-- **Moving to another machine:** clone the repository, copy `.env`, run `scripts/setup.sh`, start
-  with `docker compose up -d --build` and restore the latest dump with `scripts/restore.sh`.
-  Copying the `POSTGRES_DATA_DIR` folder (with the service stopped) also works, but only to the
-  same PostgreSQL major version; a dump works across versions. `.env` holds the secrets and is in
-  no dump unless you ask for it with `--with-env`.
-
-## Removing the service
-
-```bash
-scripts/destroy.sh             # final backup first; keeps BACKUP_DIR and .env
-scripts/destroy.sh --no-backup # no final backup; keeps BACKUP_DIR and .env
-scripts/destroy.sh --purge     # removes everything, backups and .env included
-```
-
-It removes the containers, the networks, the grader and sandbox images and the data folders
-(`POSTGRES_DATA_DIR`, `PGADMIN_DATA_DIR`), after asking you to type `delete`. It needs `sudo` for
-the data folders, which belong to the containers' users. Nothing in GitHub is touched: the scores
-already in Classroom 50 and the Releases in the student repositories stay. To install it again:
-`scripts/setup.sh && docker compose up -d --build`, then `scripts/restore.sh` with the last backup.
+Backups, restoring, moving and removing the service are documented with the deployment, in
+`DIT-UPM/Autograder`.
 
 ## Security
 
@@ -267,11 +201,17 @@ pip install -r requirements-dev.txt
 cd code && TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest
 ```
 
-The tests reproduce the pilot of 13 October on the lab 2 template:
+The tests grade the example assignment (`code/tests/fixtures/template_graded_exercise/`):
 
 | Submission | Score |
 |---|---|
-| Untouched template | 0/9 |
-| Exercise 1 solved | 3/9 |
-| Exercise 1 with an extra space | 0/9 |
-| Everything solved | 9/9 |
+| Untouched template | 0/7 |
+| Exercise 1 solved | 2/7 |
+| Exercise 2 with an extra space | 0/7 |
+| Everything solved | 7/7 |
+
+## License
+
+[GNU AGPL-3.0-or-later](LICENSE), except the student-side files copied into every assignment
+(`engine.py` and `check.py`), which are [MIT](LICENSES/MIT.txt) so that student work built from a
+template is not bound by the AGPL. See [`NOTICE`](NOTICE).

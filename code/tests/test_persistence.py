@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """What the database adds: hidden tests, and resuming where the service stopped."""
 import json
 
@@ -7,10 +8,10 @@ from src.providers.database import Database
 
 HIDDEN = [
     {"name": "Hidden case 1", "type": "io",
-     "run": "python exercise_02_average.py", "input": "0\n",
-     "expected": "SECRET-EXPECTED-TEXT-1", "comparison": "included", "points": 1},
+     "run": "python exercise_01_greeting.py", "input": "Marta\n",
+     "expected": "Hola, Marta. Bienvenida a PROG.", "comparison": "included", "points": 1},
     {"name": "Hidden case 2", "type": "io",
-     "run": "python exercise_02_average.py", "input": "1\n",
+     "run": "python exercise_01_greeting.py", "input": "HIDDEN-INPUT-2\n",
      "expected": "SECRET-EXPECTED-TEXT", "comparison": "included", "points": 2},
 ]
 
@@ -20,11 +21,11 @@ def test_hidden_tests_count_but_are_not_shown(env):
     assignment = ctx.db.set_hidden_tests("grupo-test", "lab-2", HIDDEN)
     r = grade_submission(ctx, assignment, "ana")
     names = [t["name"] for t in r["tests"]]
-    assert names[-2:] == [t["name"] for t in HIDDEN] and r["max_points"] == 12
+    assert names[-2:] == [t["name"] for t in HIDDEN] and r["max_points"] == 10
     [release] = gh.releases["grupo-test-lab-2-ana"]
-    assert "caso oculto 2" in release["body"]                  # students see it failed...
+    assert "Hidden case 2" in release["body"]                    # students see it failed...
     assert "SECRET-EXPECTED-TEXT" not in release["body"]       # ...but not what was expected
-    assert "00000001" not in release["body"]
+    assert "HIDDEN-INPUT-2" not in release["body"]     # nor the input or their output
     result = json.loads(gh.assets[release["id"]]["result.json"])
     assert "SECRET" not in json.dumps(result)
 
