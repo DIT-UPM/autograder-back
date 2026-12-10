@@ -299,7 +299,7 @@ class FakeCodeHost(CodeHost):
     def resolve(self, repo: str, ref: str) -> str:
         return "t" * 40
 
-    def download(self, repo: str, sha: str, dest: Path) -> None:
+    def download(self, repo: str, sha: str, dest: Path, max_bytes: int | None = None) -> None:
         dest.mkdir(parents=True, exist_ok=True)
 
     def publish_result(self, submission: Submission, title: str, body: str,

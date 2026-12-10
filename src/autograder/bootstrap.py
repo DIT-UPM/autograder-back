@@ -78,7 +78,8 @@ def build_container(settings: Settings) -> Container:
     github = GitHub(settings.github_token, api=settings.github_api, web=settings.github_web)
     code_host = GitHubCodeHost(github, settings.organization, web=settings.github_web)
     platform = Classroom50Platform(github, settings.organization, settings.config_repo)
-    workspace = LocalWorkspace(settings.work_dir, code_host)
+    workspace = LocalWorkspace(settings.work_dir, code_host,
+                               max_bytes=settings.max_submission_bytes)
     sandbox = create_sandbox(settings.sandbox)
     plugin = PythonPlugin()
     clock = SystemClock()

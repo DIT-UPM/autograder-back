@@ -15,7 +15,6 @@ from security.harness import (
     PYTEST_CASE,
     SOLVED,
     outside_code_blocks,
-    vulnerable,
 )
 
 UNSOLVED_3 = "def celsius_to_fahrenheit(celsius: float) -> float:\n    return 0.0\n"  # 0/3
@@ -281,17 +280,14 @@ def settings(settings):
     return settings
 
 
-@vulnerable("V10")
 def test_v10_a_repository_too_large_is_not_downloaded(attack, env):
     gh, _, _ = env
     with pytest.raises(AppError) as error:
         attack({"big.bin": b"\0" * (6 * 1024 * 1024)})
     assert error.value.code == "submission_too_large"
-    assert not any(path.endswith("/tarball/" + path.rsplit("/", 1)[-1]) and "-eve" in path
-                   for _, path in gh.requests if "/tarball/" in path)
+    assert not [path for _, path in gh.requests if "-eve/tarball/" in path]
 
 
-@vulnerable("V10")
 def test_v10_an_archive_that_expands_too_much_is_refused(attack, env):
     gh, _, _ = env
     original = gh.size_kb

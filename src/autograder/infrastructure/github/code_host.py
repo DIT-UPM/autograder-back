@@ -10,12 +10,18 @@ import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ...application.errors import SubmissionTooLarge
 from ...application.ports import CodeHost, PublishedResult
 from ...domain.submission import Commit, Submission
-from .client import GitHub, GitHubError
+from .client import GitHub, GitHubError, ResponseTooLarge
 from .errors import github_errors
 
 TAG_PREFIX = "grading/"
+MAX_FILES = 10_000
+
+
+def _mb(size: int | None) -> str:
+    return "any size" if size is None else f"{size / (1024 * 1024):g} MiB"
 
 
 def iso_date(text: str) -> str:
@@ -24,15 +30,23 @@ def iso_date(text: str) -> str:
     return d.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def extract_tarball(data: bytes, dest: Path) -> None:
+def extract_tarball(data: bytes, dest: Path, max_bytes: int | None = None,
+                    max_files: int = MAX_FILES) -> None:
     """Extracts a GitHub tarball, dropping the root folder ("org-repo-sha/").
 
     Uses the tarfile `data` filter: it rejects absolute paths, `..`, links that leave the folder,
-    devices and special permissions. A student cannot write outside `dest`."""
+    devices and special permissions. A student cannot write outside `dest`, nor more than
+    `max_bytes` or `max_files` (checked before anything is written)."""
     dest.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        members = []
-        for m in tar.getmembers():
+        members: list[tarfile.TarInfo] = []
+        total = 0
+        for m in tar:
+            total += m.size
+            if (max_bytes is not None and total > max_bytes) or len(members) >= max_files:
+                raise SubmissionTooLarge(
+                    f"the repository extracts to more than {_mb(max_bytes)} or {max_files} "
+                    "files", max_bytes=max_bytes, max_files=max_files)
             parts = m.name.split("/", 1)
             if len(parts) < 2 or not parts[1]:
                 continue
@@ -85,11 +99,20 @@ class GitHubCodeHost(CodeHost):
             sha: str = self.gh.get(f"/repos/{repo}/commits/{ref}")["sha"]
         return sha
 
-    def download(self, repo: str, sha: str, dest: Path) -> None:
+    def download(self, repo: str, sha: str, dest: Path, max_bytes: int | None = None) -> None:
         owner, name = repo.split("/", 1)
+        too_large = SubmissionTooLarge(f"{repo} is larger than {_mb(max_bytes)}", repo=repo,
+                                       max_bytes=max_bytes)
         with github_errors():
-            data = self.gh.download_tarball(owner, name, sha)
-        extract_tarball(data, dest)
+            if max_bytes is not None:
+                size_kb = self.gh.get(f"/repos/{repo}").get("size") or 0
+                if size_kb * 1024 > max_bytes:
+                    raise too_large      # GitHub's figure: checked before downloading anything
+            try:
+                data = self.gh.download_tarball(owner, name, sha, max_bytes=max_bytes)
+            except ResponseTooLarge:
+                raise too_large from None
+        extract_tarball(data, dest, max_bytes)
 
     def publish_result(self, submission: Submission, title: str, body: str,
                        stamp: str) -> PublishedResult:

@@ -29,8 +29,9 @@ class CodeHost(ABC):
         """The commit sha a branch, tag or sha of `owner/repo` points to."""
 
     @abstractmethod
-    def download(self, repo: str, sha: str, dest: Path) -> None:
-        """Extracts `owner/repo` at `sha` into `dest`, safely (nothing outside `dest`)."""
+    def download(self, repo: str, sha: str, dest: Path, max_bytes: int | None = None) -> None:
+        """Extracts `owner/repo` at `sha` into `dest`, safely (nothing outside `dest`). Raises
+        `SubmissionTooLarge` if it is, or extracts to, more than `max_bytes`."""
 
     @abstractmethod
     def publish_result(self, submission: Submission, title: str, body: str,

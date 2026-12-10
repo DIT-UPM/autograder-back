@@ -39,6 +39,7 @@ class Settings:
     save_every: int = 60          # seconds between score writes to Classroom 50
     watch_tick: int = 15          # seconds between checks of which watched assignments are due
     sandbox: dict[str, Any] = field(default_factory=lambda: {"type": "docker"})
+    max_submission_bytes: int = 50 * 1024 * 1024   # of a repository, compressed or extracted
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -58,6 +59,7 @@ class Settings:
             workers=_int("GRADER_WORKERS", 2),
             save_every=_int("GRADER_SAVE_EVERY", 60),
             watch_tick=_int("GRADER_WATCH_TICK", 15),
+            max_submission_bytes=_int("SUBMISSION_MAX_MB", 50) * 1024 * 1024,
             sandbox={
                 "type": os.environ.get("SANDBOX_TYPE", "docker"),
                 "image": os.environ.get("SANDBOX_IMAGE", "grader-sandbox:3.12"),
