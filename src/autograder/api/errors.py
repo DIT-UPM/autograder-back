@@ -11,27 +11,30 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from ..application.errors import AppError, ExternalServiceError, InvalidRequest, NotFound
+from ..application.errors import (
+    AppError,
+    ExternalServiceError,
+    InvalidRequest,
+    NotAuthenticated,
+    NotFound,
+    TooManyAttempts,
+)
 from .schemas import ErrorOut
 
-
-class Unauthorized(AppError):
-    code = "unauthorized"
-
-
 STATUS: list[tuple[type[AppError], int]] = [
-    (Unauthorized, 401),
+    (NotAuthenticated, 401),
+    (TooManyAttempts, 429),
     (NotFound, 404),
     (InvalidRequest, 422),
     (ExternalServiceError, 502),
 ]
 
 HTTP_CODES = {401: "unauthorized", 403: "forbidden", 404: "not_found",
-              405: "method_not_allowed"}
+              405: "method_not_allowed", 429: "too_many_attempts"}
 
 # For the OpenAPI document of every router.
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    status: {"model": ErrorOut} for status in (401, 404, 422, 502)}
+    status: {"model": ErrorOut} for status in (401, 404, 422, 429, 502)}
 
 
 def status_of(exc: AppError) -> int:
@@ -48,6 +51,8 @@ async def _app_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, AppError)
     status = status_of(exc)
     headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+    if isinstance(exc, TooManyAttempts):
+        headers = {"Retry-After": str(exc.retry_after)}
     return _response(status, exc.code, exc.message, exc.params, headers)
 
 

@@ -15,26 +15,27 @@ from ..errors import (
     NotFound,
     TemplateConfigError,
 )
-from ..ports import ClassroomPlatform, LanguagePlugin, Workspace
+from ..ports import LanguagePlugin, Organizations, Workspace
 
 
 class CheckAssignment:
-    def __init__(self, platform: ClassroomPlatform, workspace: Workspace,
+    def __init__(self, organizations: Organizations, workspace: Workspace,
                  plugin: LanguagePlugin) -> None:
-        self.platform = platform
+        self.organizations = organizations
         self.workspace = workspace
         self.plugin = plugin
 
-    def execute(self, classroom: str, slug: str, template: str, ref: str,
+    def execute(self, organization: str, classroom: str, slug: str, template: str, ref: str,
                 hidden: list[dict[str, Any]] | None = None,
                 declared: DeclaredAssignment | None = None) -> list[str]:
         """Returns warnings; raises `AssignmentNotGradable` if it cannot be graded at all."""
         if declared is None:
+            platform = self.organizations.platform(organization)
             try:
-                declared = self.platform.declared_assignment(classroom, slug)
+                declared = platform.declared_assignment(classroom, slug)
             except (NotFound, ExternalServiceError) as exc:
                 raise AssignmentNotGradable(
-                    f"{self.platform.name} assignment not found: {exc.message}",
+                    f"{platform.name} assignment not found: {exc.message}",
                     classroom=classroom, assignment=slug) from None
         if not declared.individual:
             raise AssignmentNotGradable("only individual assignments can be graded for now",
@@ -45,8 +46,8 @@ class CheckAssignment:
                             " every push spends Actions minutes on the Classroom 50 autograder")
         if declared.grading_mode not in (None, "manual"):
             warnings.append("the assignment's grading mode is not \"manual\"")
-        candidate = Assignment(classroom=classroom, slug=slug, template=template, ref=ref,
-                               hidden_tests=hidden)
+        candidate = Assignment(organization=organization, classroom=classroom, slug=slug,
+                               template=template, ref=ref, hidden_tests=hidden)
         try:
             tmpl = self.workspace.template(candidate)
             visible = self.plugin.load_tests(tmpl.dir, candidate.grader_dir, tmpl.settings)

@@ -19,22 +19,28 @@ from autograder.application.errors import (
 )
 from autograder.application.ports import (
     AssignmentStore,
+    AuditLog,
     ClassroomPlatform,
     Clock,
     CodeHost,
     GradedCommitStore,
     JobStore,
     LanguagePlugin,
+    Organizations,
+    OrganizationStatus,
     PendingScoreStore,
     PublishedResult,
     Sandbox,
     SandboxSession,
+    SessionStore,
     Workspace,
 )
 from autograder.domain.assignment import Assignment, DeclaredAssignment, TemplateRef
+from autograder.domain.audit import AuditEntry
 from autograder.domain.grading import Execution, GradingResult, TestOutcome, TestSpec
 from autograder.domain.job import Job
 from autograder.domain.score import GradedCommit, GradingReport, PendingScore, SaveStatus
+from autograder.domain.session import Session
 from autograder.domain.submission import (
     Commit,
     PreparedSubmission,
@@ -59,11 +65,14 @@ class FixedClock(Clock):
 
 # ─── Stores ──────────────────────────────────────────────────────────────────
 
+Key = tuple[str, str, str]   # (organization, classroom, slug)
+
+
 class MemoryAssignments(AssignmentStore):
     def __init__(self, clock: Clock | None = None) -> None:
         self.clock = clock or FixedClock()
-        self.items: dict[tuple[str, str], Assignment] = {}
-        self.pushes: dict[tuple[str, str], dict[str, str]] = {}
+        self.items: dict[Key, Assignment] = {}
+        self.pushes: dict[Key, dict[str, str]] = {}
         self.available = True
 
     def ping(self) -> bool:
@@ -72,45 +81,49 @@ class MemoryAssignments(AssignmentStore):
     def add(self, assignment: Assignment) -> Assignment:
         stamped = replace(assignment, created_at=assignment.created_at or self.clock.now(),
                           updated_at=assignment.updated_at or self.clock.now())
-        self.items[(assignment.classroom, assignment.slug)] = stamped
+        self.items[(assignment.organization, assignment.classroom, assignment.slug)] = stamped
         return stamped
 
-    def list_all(self) -> list[Assignment]:
-        return [self.items[k] for k in sorted(self.items)]
+    def list_all(self, organization: str | None = None) -> list[Assignment]:
+        return [self.items[k] for k in sorted(self.items)
+                if organization is None or k[0] == organization]
 
-    def get(self, classroom: str, slug: str) -> Assignment | None:
-        return self.items.get((classroom, slug))
+    def get(self, organization: str, classroom: str, slug: str) -> Assignment | None:
+        return self.items.get((organization, classroom, slug))
 
-    def upsert(self, classroom: str, slug: str, template: str, ref: str, publish_release: bool,
-               save_score: bool) -> Assignment:
-        current = self.items.get((classroom, slug)) or Assignment(classroom, slug, template,
-                                                                  created_at=self.clock.now())
+    def upsert(self, organization: str, classroom: str, slug: str, template: str, ref: str,
+               publish_release: bool, save_score: bool) -> Assignment:
+        key = (organization, classroom, slug)
+        current = self.items.get(key) or Assignment(organization, classroom, slug, template,
+                                                    created_at=self.clock.now())
         updated = replace(current, template=template, ref=ref, publish_release=publish_release,
                           save_score=save_score, updated_at=self.clock.now())
-        self.items[(classroom, slug)] = updated
+        self.items[key] = updated
         return updated
 
-    def delete(self, classroom: str, slug: str) -> bool:
-        self.pushes.pop((classroom, slug), None)
-        return self.items.pop((classroom, slug), None) is not None
+    def delete(self, organization: str, classroom: str, slug: str) -> bool:
+        key = (organization, classroom, slug)
+        self.pushes.pop(key, None)
+        return self.items.pop(key, None) is not None
 
-    def _update(self, classroom: str, slug: str, **changes: Any) -> Assignment | None:
-        current = self.items.get((classroom, slug))
+    def _update(self, key: Key, **changes: Any) -> Assignment | None:
+        current = self.items.get(key)
         if current is None:
             return None
-        self.items[(classroom, slug)] = replace(current, **changes)
-        return self.items[(classroom, slug)]
+        self.items[key] = replace(current, **changes)
+        return self.items[key]
 
-    def set_watch(self, classroom: str, slug: str, enabled: bool,
+    def set_watch(self, organization: str, classroom: str, slug: str, enabled: bool,
                   interval: int) -> Assignment | None:
-        current = self.items.get((classroom, slug))
+        key = (organization, classroom, slug)
+        current = self.items.get(key)
         last = current.last_watch_at if current and enabled else None
-        return self._update(classroom, slug, watch_enabled=enabled, watch_interval=interval,
+        return self._update(key, watch_enabled=enabled, watch_interval=interval,
                             last_watch_at=last)
 
-    def set_hidden_tests(self, classroom: str, slug: str,
+    def set_hidden_tests(self, organization: str, classroom: str, slug: str,
                          tests: list[dict[str, Any]] | None) -> Assignment | None:
-        return self._update(classroom, slug, hidden_tests=tests)
+        return self._update((organization, classroom, slug), hidden_tests=tests)
 
     def due_for_watch(self) -> list[Assignment]:
         now = self.clock.now()
@@ -118,14 +131,15 @@ class MemoryAssignments(AssignmentStore):
             a.last_watch_at is None
             or a.last_watch_at + timedelta(seconds=a.watch_interval) <= now)]
 
-    def mark_watched(self, classroom: str, slug: str) -> None:
-        self._update(classroom, slug, last_watch_at=self.clock.now())
+    def mark_watched(self, organization: str, classroom: str, slug: str) -> None:
+        self._update((organization, classroom, slug), last_watch_at=self.clock.now())
 
-    def watch_state(self, classroom: str, slug: str) -> dict[str, str]:
-        return dict(self.pushes.get((classroom, slug), {}))
+    def watch_state(self, organization: str, classroom: str, slug: str) -> dict[str, str]:
+        return dict(self.pushes.get((organization, classroom, slug), {}))
 
-    def set_pushed(self, classroom: str, slug: str, repo: str, pushed_at: str) -> None:
-        self.pushes.setdefault((classroom, slug), {})[repo] = pushed_at
+    def set_pushed(self, organization: str, classroom: str, slug: str, repo: str,
+                   pushed_at: str) -> None:
+        self.pushes.setdefault((organization, classroom, slug), {})[repo] = pushed_at
 
 
 class MemoryJobs(JobStore):
@@ -136,15 +150,17 @@ class MemoryJobs(JobStore):
     def ping(self) -> bool:
         return True
 
-    def enqueue(self, classroom: str, slug: str, username: str, force: bool = False,
-                until: str | None = None, source: str = "api") -> str | None:
-        if any(j.status == "queued" and (j.classroom, j.slug, j.username.lower())
-               == (classroom, slug, username.lower()) for j in self.items.values()):
+    def enqueue(self, organization: str, classroom: str, slug: str, username: str,
+                force: bool = False, until: str | None = None,
+                source: str = "api") -> str | None:
+        if any(j.status == "queued" and (j.organization, j.classroom, j.slug, j.username.lower())
+               == (organization, classroom, slug, username.lower())
+               for j in self.items.values()):
             return None
         ident = f"job-{next(self._ids)}"
-        self.items[ident] = Job(id=ident, classroom=classroom, slug=slug, username=username,
-                                source=source, status="queued", force=force, until=until,
-                                created_at=NOW)
+        self.items[ident] = Job(id=ident, organization=organization, classroom=classroom,
+                                slug=slug, username=username, source=source, status="queued",
+                                force=force, until=until, created_at=NOW)
         return ident
 
     def claim(self) -> Job | None:
@@ -171,11 +187,12 @@ class MemoryJobs(JobStore):
     def get(self, ident: str) -> Job | None:
         return self.items.get(ident)
 
-    def find(self, classroom: str | None = None, slug: str | None = None,
-             username: str | None = None, status: str | None = None,
+    def find(self, organization: str | None = None, classroom: str | None = None,
+             slug: str | None = None, username: str | None = None, status: str | None = None,
              limit: int = 100) -> list[Job]:
         found = [j for j in reversed(self.items.values())
-                 if (classroom is None or j.classroom == classroom)
+                 if (organization is None or j.organization == organization)
+                 and (classroom is None or j.classroom == classroom)
                  and (slug is None or j.slug == slug)
                  and (username is None or j.username.lower() == username.lower())
                  and (status is None or j.status == status)]
@@ -201,21 +218,24 @@ class MemoryGradedCommits(GradedCommitStore):
 
 class MemoryPendingScores(PendingScoreStore):
     def __init__(self) -> None:
-        self.items: dict[tuple[str, str, str], PendingScore] = {}
+        self.items: dict[tuple[str, str, str, str], PendingScore] = {}
         self._ids = itertools.count(1)
 
     def ping(self) -> bool:
         return True
 
-    def add(self, classroom: str, slug: str, assignment_type: str, record: dict[str, Any],
-            force: bool = False) -> None:
-        key = (classroom, slug, record["owner"].lower())
-        self.items[key] = PendingScore(id=next(self._ids), classroom=classroom, slug=slug,
-                                       owner=record["owner"], assignment_type=assignment_type,
-                                       record=record, force=force, created_at=NOW)
+    def add(self, organization: str, classroom: str, slug: str, assignment_type: str,
+            record: dict[str, Any], force: bool = False) -> None:
+        key = (organization, classroom, slug, record["owner"].lower())
+        self.items[key] = PendingScore(id=next(self._ids), organization=organization,
+                                       classroom=classroom, slug=slug, owner=record["owner"],
+                                       assignment_type=assignment_type, record=record,
+                                       force=force, created_at=NOW)
 
-    def list_all(self) -> list[PendingScore]:
-        return sorted(self.items.values(), key=lambda s: (s.classroom, s.id))
+    def list_all(self, organization: str | None = None) -> list[PendingScore]:
+        return sorted((s for s in self.items.values()
+                       if organization is None or s.organization == organization),
+                      key=lambda s: (s.organization, s.classroom, s.id))
 
     def delete(self, ids: list[int]) -> None:
         self.items = {k: v for k, v in self.items.items() if v.id not in ids}
@@ -238,6 +258,7 @@ class FakePlatform(ClassroomPlatform):
     name = "Fake platform"
 
     def __init__(self) -> None:
+        self.reachable = True
         self.classrooms: dict[str, list[DeclaredAssignment]] = {}
         self.students: dict[tuple[str, str], list[StudentRepository]] = {}
         self.saved: list[tuple[str, list[PendingScore]]] = []
@@ -248,10 +269,16 @@ class FakePlatform(ClassroomPlatform):
         for a in assignments:
             self.classrooms.setdefault(a.classroom, []).append(a)
 
+    def check_access(self) -> None:
+        if not self.reachable:
+            raise ExternalServiceError("Bad credentials", service="fake", status=401)
+
     def list_classrooms(self) -> list[str]:
+        self.check_access()
         return sorted(self.classrooms)
 
     def declared_assignments(self, classroom: str) -> list[DeclaredAssignment]:
+        self.check_access()
         if classroom not in self.classrooms:
             raise ClassroomNotFound("Not Found", classroom=classroom)
         return list(self.classrooms[classroom])
@@ -271,6 +298,7 @@ class FakePlatform(ClassroomPlatform):
 
     def save_scores(self, classroom: str,
                     scores: list[PendingScore]) -> dict[tuple[str, str, str], SaveStatus]:
+        self.check_access()
         if classroom in self.failing:
             raise ExternalServiceError("conflict", service="fake", status=409)
         self.saved.append((classroom, scores))
@@ -279,15 +307,17 @@ class FakePlatform(ClassroomPlatform):
 
 
 class FakeCodeHost(CodeHost):
-    def __init__(self) -> None:
+    def __init__(self, organization: str = "org") -> None:
+        self.organization = organization
         self.commits: dict[str, Commit] = {}
         self.published: list[dict[str, Any]] = []
         self.attachments: dict[str, dict[str, bytes]] = {}
 
     def push(self, repo: str, sha: str = "a" * 40, date: str = "2026-11-03T18:00:00Z") -> Commit:
-        commit = Commit(owner="org", repo=repo, sha=sha, date=date, branch="main",
-                        url=f"https://host/org/{repo}/commit/{sha}",
-                        review_url=f"https://host/org/{repo}/compare/feedback...{sha}")
+        org = self.organization
+        commit = Commit(owner=org, repo=repo, sha=sha, date=date, branch="main",
+                        url=f"https://host/{org}/{repo}/commit/{sha}",
+                        review_url=f"https://host/{org}/{repo}/compare/feedback...{sha}")
         self.commits[repo] = commit
         return commit
 
@@ -304,13 +334,89 @@ class FakeCodeHost(CodeHost):
 
     def publish_result(self, submission: Submission, title: str, body: str,
                        stamp: str) -> PublishedResult:
-        url = f"https://host/org/{submission.repo}/releases/{len(self.published) + 1}"
+        url = (f"https://host/{self.organization}/{submission.repo}/releases/"
+               f"{len(self.published) + 1}")
         self.published.append({"repo": submission.repo, "title": title, "body": body,
                                "stamp": stamp, "url": url})
         return PublishedResult(url=url, handle=url)
 
     def attach(self, published: PublishedResult, name: str, data: bytes) -> None:
         self.attachments.setdefault(published.url, {})[name] = data
+
+
+class FakeOrganizations(Organizations):
+    """Organizations with their fake platform and code host."""
+
+    def __init__(self) -> None:
+        self.items: dict[str, tuple[FakePlatform, FakeCodeHost]] = {}
+
+    def add(self, name: str) -> tuple[FakePlatform, FakeCodeHost]:
+        self.items[name] = (FakePlatform(), FakeCodeHost(name))
+        return self.items[name]
+
+    def names(self) -> list[str]:
+        return list(self.items)
+
+    def platform(self, organization: str) -> ClassroomPlatform:
+        return self.items[self.canonical(organization)][0]
+
+    def code_host(self, organization: str) -> CodeHost:
+        return self.items[self.canonical(organization)][1]
+
+    def status(self, organization: str, refresh: bool = False) -> OrganizationStatus:
+        name = self.canonical(organization)
+        try:
+            self.items[name][0].check_access()
+        except ExternalServiceError as exc:
+            return OrganizationStatus(name=name, ok=False, error=exc.message)
+        return OrganizationStatus(name=name, ok=True)
+
+
+class MemorySessions(SessionStore):
+    def __init__(self) -> None:
+        self.items: dict[str, Session] = {}
+        self.failures: list[tuple[str, datetime]] = []
+
+    def ping(self) -> bool:
+        return True
+
+    def add(self, session: Session) -> None:
+        self.items[session.id_hash] = session
+
+    def get(self, id_hash: str) -> Session | None:
+        return self.items.get(id_hash)
+
+    def delete(self, id_hash: str) -> None:
+        self.items.pop(id_hash, None)
+
+    def delete_expired(self, now: datetime) -> int:
+        expired = [k for k, v in self.items.items() if v.expires_at <= now]
+        for k in expired:
+            del self.items[k]
+        return len(expired)
+
+    def add_failed_login(self, client: str, at: datetime) -> None:
+        self.failures.append((client, at))
+
+    def failed_logins(self, client: str, since: datetime) -> list[datetime]:
+        return sorted(at for c, at in self.failures if c == client and at > since)
+
+
+class MemoryAudit(AuditLog):
+    def __init__(self, clock: Clock | None = None) -> None:
+        self.clock = clock or FixedClock()
+        self.entries: list[AuditEntry] = []
+
+    def ping(self) -> bool:
+        return True
+
+    def add(self, entry: AuditEntry) -> None:
+        self.entries.append(replace(entry, id=len(self.entries) + 1, at=self.clock.now()))
+
+    def find(self, organization: str | None = None, limit: int = 100) -> list[AuditEntry]:
+        found = [e for e in reversed(self.entries)
+                 if organization is None or e.organization == organization]
+        return found[:limit]
 
 
 # ─── Workspace, sandbox and language ─────────────────────────────────────────

@@ -16,11 +16,10 @@ from ...version import VERSION
 from .. import messages
 from ..errors import GradingError
 from ..ports import (
-    ClassroomPlatform,
     Clock,
-    CodeHost,
     GradedCommitStore,
     LanguagePlugin,
+    Organizations,
     PendingScoreStore,
     Sandbox,
     Workspace,
@@ -41,11 +40,10 @@ def tests_fingerprint(base: str, hidden: list[dict[str, Any]] | None) -> str:
 
 
 class GradeSubmission:
-    def __init__(self, platform: ClassroomPlatform, code_host: CodeHost, workspace: Workspace,
-                 sandbox: Sandbox, plugin: LanguagePlugin, scores: PendingScoreStore,
-                 graded: GradedCommitStore, clock: Clock, version: str = VERSION) -> None:
-        self.platform = platform
-        self.code_host = code_host
+    def __init__(self, organizations: Organizations, workspace: Workspace, sandbox: Sandbox,
+                 plugin: LanguagePlugin, scores: PendingScoreStore, graded: GradedCommitStore,
+                 clock: Clock, version: str = VERSION) -> None:
+        self.organizations = organizations
         self.workspace = workspace
         self.sandbox = sandbox
         self.plugin = plugin
@@ -61,8 +59,12 @@ class GradeSubmission:
 
     def execute(self, assignment: Assignment, user: str, until: str | None = None,
                 force: bool = False, publish_result: bool = True) -> dict[str, Any]:
-        """Grades a student's submission. Returns a summary (stored with the job)."""
-        declared = self.platform.declared_assignment(assignment.classroom, assignment.slug)
+        """Grades a student's submission. Returns a summary (stored with the job).
+
+        Everything is read and written with the credentials of the assignment's organization."""
+        platform = self.organizations.platform(assignment.organization)
+        code_host = self.organizations.code_host(assignment.organization)
+        declared = platform.declared_assignment(assignment.classroom, assignment.slug)
         if not declared.individual:
             raise GradingError(f"{assignment.key} is a {declared.mode} assignment: for now the "
                                "grader only grades individual assignments",
@@ -71,15 +73,16 @@ class GradeSubmission:
             log.warning("%s does not have \"Do not use the built-in autograder\": every push will "
                         "spend Actions minutes on the Classroom 50 autograder", assignment.key)
 
-        repo = self.platform.student_repository(assignment, user)
+        repo = platform.student_repository(assignment, user)
         submission = Submission(classroom=assignment.classroom, assignment=assignment.slug,
-                                user=user, commit=self.code_host.latest_commit(repo, until))
+                                user=user, commit=code_host.latest_commit(repo, until))
         template = self.workspace.template(assignment)
         fingerprint = tests_fingerprint(
             self.workspace.tests_fingerprint(template, assignment.grader_dir),
             assignment.hidden_tests)
         summary: dict[str, Any] = {
-            "classroom": assignment.classroom, "assignment": assignment.slug, "user": user,
+            "organization": assignment.organization, "classroom": assignment.classroom,
+            "assignment": assignment.slug, "user": user,
             "repo": submission.repo, "commit": submission.sha7, "date": submission.date,
             "date_source": submission.commit.date_source}
 
@@ -113,7 +116,7 @@ class GradeSubmission:
 
         hidden_names = frozenset(t.name for t in hidden)
         stamp = self.clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-        record = self.platform.result_record(GradingReport(
+        record = platform.result_record(GradingReport(
             classroom=assignment.classroom, assignment=assignment.slug,
             assignment_type=declared.mode, owner=user, commit_url=submission.commit.url,
             review_url=submission.commit.review_url, release_url="", date=submission.date,
@@ -131,12 +134,12 @@ class GradeSubmission:
         if assignment.publish_release:
             body = messages.release_body(submission, template, result, restored, hidden_names,
                                          self.version)
-            published = self.code_host.publish_result(
+            published = code_host.publish_result(
                 submission, messages.release_title(result.points, result.max_points,
                                                    submission.sha7),
                 body, stamp)
             record["release"] = published.url
-            self.code_host.attach(published, RESULT_FILE, json.dumps(
+            code_host.attach(published, RESULT_FILE, json.dumps(
                 record, indent=2, ensure_ascii=False).encode("utf-8"))
             summary["release"] = published.url
         if assignment.save_score:
@@ -146,8 +149,8 @@ class GradeSubmission:
                                           "template_sha": template.sha}}
             if late is not None:
                 score["late"] = late
-            self.scores.add(assignment.classroom, assignment.slug, declared.mode, score,
-                            force=force)
+            self.scores.add(assignment.organization, assignment.classroom, assignment.slug,
+                            declared.mode, score, force=force)
             summary["score"] = "pending save"
         self.graded.add(GradedCommit(
             repo=repo, sha=submission.sha, fingerprint=fingerprint,

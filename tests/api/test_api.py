@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The API end to end: FastAPI app, background workers, PostgreSQL and the fake GitHub."""
+import json
 import time
 
 import pytest
@@ -9,6 +10,7 @@ from autograder.main import create_app
 from conftest import API_TOKEN, ORG
 
 AUTH = {"Authorization": f"Bearer {API_TOKEN}"}
+LABS = f"/organizations/{ORG}/classrooms/grupo-test/assignments"
 
 
 @pytest.fixture
@@ -29,7 +31,7 @@ def wait_for(client, condition, seconds=30):
 
 
 def add_lab_2(client):
-    r = client.put("/assignments/grupo-test/lab-2", headers=AUTH,
+    r = client.put(f"{LABS}/lab-2", headers=AUTH,
                    json={"template": f"{ORG}/prog-lab-2"})
     assert r.status_code == 200, r.text
     return r.json()
@@ -37,31 +39,31 @@ def add_lab_2(client):
 
 def test_token_is_required(client):
     assert client.get("/health").status_code == 200
-    assert client.get("/assignments").status_code == 401
-    assert client.get("/assignments", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    listing = f"/organizations/{ORG}/assignments"
+    assert client.get(listing).status_code == 401
+    assert client.get(listing, headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.get("/docs").status_code == 200
 
 
 def test_add_assignment_checks_classroom_50(client):
     body = add_lab_2(client)
     assert body["warnings"] == [] and body["watch"]["enabled"] is False
-    r = client.put("/assignments/grupo-test/lab-2-b", headers=AUTH,
+    r = client.put(f"{LABS}/lab-2-b", headers=AUTH,
                    json={"template": f"{ORG}/prog-lab-2"})
     assert "autograder" in " ".join(r.json()["warnings"])     # it still uses Actions
-    r = client.put("/assignments/grupo-test/missing", headers=AUTH,
+    r = client.put(f"{LABS}/missing", headers=AUTH,
                    json={"template": f"{ORG}/prog-lab-2"})
     assert r.status_code == 422
-    r = client.put("/assignments/grupo-test/lab-2", headers=AUTH,
+    r = client.put(f"{LABS}/lab-2", headers=AUTH,
                    json={"template": f"{ORG}/does-not-exist"})
     assert r.status_code == 422
 
 
 def test_grade_on_request_and_save_scores(client, fake_github):
     add_lab_2(client)
-    students = client.get("/assignments/grupo-test/lab-2/students", headers=AUTH).json()
+    students = client.get(f"{LABS}/lab-2/students", headers=AUTH).json()
     assert sorted(s["user"] for s in students) == ["ana", "luis"]
-    r = client.post("/grade", headers=AUTH, json={"classroom": "grupo-test",
-                                                   "assignment": "lab-2"})
+    r = client.post(f"{LABS}/lab-2/grade", headers=AUTH, json={})
     assert r.status_code == 202 and len(r.json()["jobs"]) == 2
 
     def done():
@@ -83,7 +85,7 @@ def test_grade_on_request_and_save_scores(client, fake_github):
 
 def test_watch_can_be_turned_on_and_off(client, fake_github):
     add_lab_2(client)
-    r = client.put("/assignments/grupo-test/lab-2/watch", headers=AUTH,
+    r = client.put(f"{LABS}/lab-2/watch", headers=AUTH,
                    json={"enabled": True, "interval_seconds": 30})
     assert r.json()["watch"]["enabled"] is True
 
@@ -92,12 +94,12 @@ def test_watch_can_be_turned_on_and_off(client, fake_github):
         return len([j for j in jobs if j["source"] == "watch" and j["status"] == "done"]) == 2
     assert wait_for(client, watched)
 
-    client.put("/assignments/grupo-test/lab-2/watch", headers=AUTH, json={"enabled": False})
+    client.put(f"{LABS}/lab-2/watch", headers=AUTH, json={"enabled": False})
     fake_github.commit("grupo-test-lab-2-ana", {}, "2026-11-09T09:00:00Z")
     time.sleep(2)                                    # several watch ticks
     assert len(client.get("/jobs", headers=AUTH).json()) == 2   # nothing new while it is off
     # A manual round still works with watching off, and only takes the new push.
-    assert client.post("/assignments/grupo-test/lab-2/watch/run",
+    assert client.post(f"{LABS}/lab-2/watch/run",
                        headers=AUTH).json() == {"queued": 1}
 
 
@@ -105,24 +107,93 @@ def test_hidden_tests_api(client):
     add_lab_2(client)
     hidden = [{"name": "hidden case", "type": "io", "run": "python exercise_01_greeting.py",
                "input": "Eva\n", "expected": "SECRET", "points": 1}]
-    r = client.put("/assignments/grupo-test/lab-2/hidden-tests", headers=AUTH,
+    r = client.put(f"{LABS}/lab-2/hidden-tests", headers=AUTH,
                    json={"tests": hidden})
     assert r.status_code == 200 and r.json()["points"] == 1
-    assert client.get("/assignments/grupo-test/lab-2", headers=AUTH).json()["hidden_tests"] == 1
+    assert client.get(f"{LABS}/lab-2", headers=AUTH).json()["hidden_tests"] == 1
     clash = [{**hidden[0], "name": "Ejercicio 1 — Saludo · ejemplo 1"}]
-    r = client.put("/assignments/grupo-test/lab-2/hidden-tests", headers=AUTH,
+    r = client.put(f"{LABS}/lab-2/hidden-tests", headers=AUTH,
                    json={"tests": clash})
     assert r.status_code == 422                      # name already used by a visible test
-    r = client.put("/assignments/grupo-test/lab-2/hidden-tests", headers=AUTH,
+    r = client.put(f"{LABS}/lab-2/hidden-tests", headers=AUTH,
                    json={"tests": [{"name": "x", "type": "io"}]})
     assert r.status_code == 422                      # invalid test
     # Updating the assignment keeps its hidden tests.
     add_lab_2(client)
-    assert client.get("/assignments/grupo-test/lab-2", headers=AUTH).json()["hidden_tests"] == 1
-    assert client.delete("/assignments/grupo-test/lab-2/hidden-tests",
+    assert client.get(f"{LABS}/lab-2", headers=AUTH).json()["hidden_tests"] == 1
+    assert client.delete(f"{LABS}/lab-2/hidden-tests",
                          headers=AUTH).status_code == 204
 
 
 def test_health(client):
     body = client.get("/health").json()
     assert body["database"] is True and body["status"] == "ok"
+
+
+# ─── Access, organizations and the audit log ────────────────────────────────
+
+@pytest.fixture
+def browser(settings, fake_github):
+    """A client over HTTPS, as a browser behind the front end: it keeps cookies."""
+    app = create_app()
+    app.state.settings = settings
+    with TestClient(app, base_url="https://testserver") as c:
+        yield c
+
+
+CSRF = {"X-Requested-With": "autograder"}
+
+
+def test_login_gives_a_session_cookie_that_replaces_the_secret(browser):
+    assert browser.get("/session").status_code == 401
+    r = browser.post("/session", json={"secret": API_TOKEN})
+    assert r.status_code == 200 and "expires_at" in r.json()
+    cookie = r.headers["set-cookie"]
+    assert cookie.startswith("autograder_session=")
+    for flag in ("HttpOnly", "Secure", "SameSite=strict", "Path=/"):
+        assert flag.lower() in cookie.lower()
+    assert API_TOKEN not in cookie
+    assert browser.get("/session").status_code == 200
+    assert browser.get("/organizations").status_code == 200      # reading needs no header
+    # Changing something with the cookie needs the header another site cannot send.
+    labs = f"{LABS}/lab-2"
+    r = browser.put(labs, json={"template": f"{ORG}/prog-lab-2"})
+    assert r.status_code == 401 and "X-Requested-With" in r.json()["message"]
+    assert browser.put(labs, json={"template": f"{ORG}/prog-lab-2"},
+                       headers=CSRF).status_code == 200
+    assert browser.delete("/session").status_code == 204
+    assert browser.get("/organizations").status_code == 401
+
+
+def test_wrong_secrets_are_limited(browser):
+    for _ in range(5):
+        assert browser.post("/session", json={"secret": "guess"}).status_code == 401
+    r = browser.post("/session", json={"secret": API_TOKEN})
+    assert r.status_code == 429 and r.json()["code"] == "too_many_attempts"
+    assert int(r.headers["retry-after"]) > 0
+    # Automation with the secret as a bearer token is not locked out.
+    assert browser.get("/organizations", headers=AUTH).status_code == 200
+
+
+def test_organizations_and_their_classrooms(client):
+    orgs = client.get("/organizations", headers=AUTH).json()
+    assert orgs == [{"name": ORG, "reachable": True, "error": ""}]
+    assert client.get(f"/organizations/{ORG.lower()}/classrooms",
+                      headers=AUTH).json() == ["grupo-test"]
+    r = client.get("/organizations/elsewhere/classrooms", headers=AUTH)
+    assert r.status_code == 404 and r.json()["code"] == "organization_not_found"
+    health = client.get("/health").json()
+    assert (health["organizations"], health["organizations_failing"]) == (1, 0)
+    assert ORG not in json.dumps(health)          # no names without credentials
+
+
+def test_audit_log(client):
+    add_lab_2(client)
+    client.put(f"{LABS}/lab-2/hidden-tests", headers=AUTH, json={"tests": [
+        {"name": "Hidden 1", "type": "io", "run": "python exercise_01_greeting.py",
+         "input": "SECRET-IN\n", "expected": "SECRET-OUT", "points": 1}]})
+    client.post(f"{LABS}/lab-2/grade", headers=AUTH, json={"students": ["ana"], "force": True})
+    entries = client.get(f"/audit?organization={ORG}", headers=AUTH).json()
+    assert [e["action"] for e in entries] == ["grading_forced", "hidden_tests_set"]
+    assert entries[1]["details"]["names"] == ["Hidden 1"]
+    assert "SECRET" not in json.dumps(entries)

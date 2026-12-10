@@ -8,14 +8,14 @@ from pathlib import Path
 import pytest
 
 from autograder.infrastructure.classroom50 import scores_file as publish
-from conftest import SOLUTION, template_files
+from conftest import ORG, SOLUTION, template_files
 
 SCHEMAS = os.environ.get("CLASSROOM50_SCHEMAS")  # schemas/ folder of a classroom50 clone
 
 
 def test_full_cycle(env):
     gh, ctx, assignment = env
-    users = [s.user for s in ctx.services.list_students.execute("grupo-test", "lab-2")]
+    users = [s.user for s in ctx.services.list_students.execute(ORG, "grupo-test", "lab-2")]
     assert sorted(users) == ["ana", "luis"]             # pepe belongs to lab-2-b
 
     r_ana = ctx.services.grade_submission.execute(assignment, "ana")
@@ -80,7 +80,7 @@ def test_keeps_the_teacher_manual_score(env):
                (SOLUTION / "exercise_01_greeting.py").read_bytes()}, "2026-11-07T09:00:00Z")
     r = ctx.services.grade_submission.execute(assignment, "luis")
     assert r["points"] == 2 and r["late"] is True
-    assert ctx.services.save_scores.execute()[("grupo-test", "lab-2", "luis")] == "kept"
+    assert ctx.services.save_scores.execute()[(ORG, "grupo-test", "lab-2", "luis")] == "kept"
     scores = json.loads(gh.read("classroom50", "grupo-test/scores.json"))
     assert scores["assignments"]["lab-2"]["entries"][0]["submissions"][0]["score"] == 5
 
@@ -100,7 +100,8 @@ def test_until_grades_what_was_submitted_on_time(env):
 def test_conflict_on_write_retries(env, monkeypatch):
     gh, ctx, assignment = env
     ctx.services.grade_submission.execute(assignment, "ana")
-    write = ctx.github.write_file
+    client = ctx.organizations.platform(ORG).gh    # the organization's GitHub client
+    write = client.write_file
     calls = []
 
     def with_race(*a, **k):
@@ -110,8 +111,8 @@ def test_conflict_on_write_retries(env, monkeypatch):
                         gh.read("classroom50", "grupo-test/scores.json") + " ")
         return write(*a, **k)
 
-    monkeypatch.setattr(ctx.github, "write_file", with_race)
-    assert ctx.services.save_scores.execute()[("grupo-test", "lab-2", "ana")] == "new"
+    monkeypatch.setattr(client, "write_file", with_race)
+    assert ctx.services.save_scores.execute()[(ORG, "grupo-test", "lab-2", "ana")] == "new"
 
 
 def test_apply_score_over_autograded_submission():

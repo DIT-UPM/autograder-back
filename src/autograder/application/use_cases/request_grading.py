@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..errors import AssignmentNotConfigured
-from ..ports import AssignmentStore, ClassroomPlatform
+from ...domain.audit import AuditEntry
+from ..ports import AssignmentStore, AuditLog, Organizations
 from .enqueue_job import EnqueueJob
+from .manage_assignments import not_configured
 
 
 @dataclass(frozen=True)
@@ -17,22 +18,25 @@ class GradingRequest:
 
 
 class RequestGrading:
-    def __init__(self, assignments: AssignmentStore, platform: ClassroomPlatform,
-                 enqueue: EnqueueJob) -> None:
+    def __init__(self, assignments: AssignmentStore, organizations: Organizations,
+                 enqueue: EnqueueJob, audit: AuditLog) -> None:
         self.assignments = assignments
-        self.platform = platform
+        self.organizations = organizations
         self.enqueue = enqueue
+        self.audit = audit
 
-    def execute(self, classroom: str, slug: str, students: list[str] | None = None,
-                until: str | None = None, force: bool = False) -> GradingRequest:
-        """Without `students`, every student who accepted the assignment."""
-        assignment = self.assignments.get(classroom, slug)
+    def execute(self, organization: str, classroom: str, slug: str,
+                students: list[str] | None = None, until: str | None = None,
+                force: bool = False) -> GradingRequest:
+        """Without `students`, every student who accepted the assignment. `force` grades again
+        and overwrites a teacher's manual scores, so it goes to the audit log."""
+        assignment = self.assignments.get(organization, classroom, slug)
         if assignment is None:
-            raise AssignmentNotConfigured(
-                f"assignment {classroom}/{slug} is not configured: add it with "
-                "PUT /assignments/{classroom}/{assignment}", classroom=classroom, assignment=slug)
+            raise not_configured(organization, classroom, slug)
+        everyone = not students
         if not students:
-            students = [s.user for s in self.platform.student_repositories(assignment)]
+            platform = self.organizations.platform(organization)
+            students = [s.user for s in platform.student_repositories(assignment)]
         jobs, already = [], []
         for user in students:
             ident = self.enqueue.execute(assignment, user, force=force, until=until)
@@ -40,4 +44,9 @@ class RequestGrading:
                 jobs.append(ident)
             else:
                 already.append(user)
+        if force:
+            self.audit.add(AuditEntry(
+                action="grading_forced", organization=organization, classroom=classroom,
+                slug=slug, details={"students": "all" if everyone else students,
+                                    "jobs": len(jobs), "until": until}))
         return GradingRequest(jobs=jobs, students=len(students), already_queued=already)

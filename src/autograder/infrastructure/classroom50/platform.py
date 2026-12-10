@@ -73,6 +73,12 @@ class Classroom50Platform(ClassroomPlatform):
                                        else data)
         return found
 
+    def check_access(self) -> None:
+        """Reads the root of the configuration repository: it fails if the token is wrong,
+        expired, or cannot see the repository."""
+        with github_errors():
+            self.gh.get(f"/repos/{self.organization}/{self.config_repo}/contents")
+
     def list_classrooms(self) -> list[str]:
         """The folders of the `classroom50` repository with an assignments.json."""
         with github_errors():

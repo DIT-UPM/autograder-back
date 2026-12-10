@@ -12,15 +12,17 @@ from .connection import PostgresStore
 
 
 class PostgresJobStore(PostgresStore, JobStore):
-    def enqueue(self, classroom: str, slug: str, username: str, force: bool = False,
-                until: str | None = None, source: str = "api") -> str | None:
+    def enqueue(self, organization: str, classroom: str, slug: str, username: str,
+                force: bool = False, until: str | None = None,
+                source: str = "api") -> str | None:
         ident = uuid.uuid4().hex[:12]
         row = self._one(
-            """INSERT INTO jobs (id, classroom, slug, username, force, until, source, status)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, 'queued')
-               ON CONFLICT (classroom, slug, lower(username)) WHERE status = 'queued'
-               DO NOTHING RETURNING id""",
-            (ident, classroom, slug, username, force, until, source))
+            """INSERT INTO jobs (id, organization, classroom, slug, username, force, until,
+                                 source, status)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'queued')
+               ON CONFLICT (organization, classroom, slug, lower(username))
+               WHERE status = 'queued' DO NOTHING RETURNING id""",
+            (ident, organization, classroom, slug, username, force, until, source))
         return row["id"] if row else None
 
     def claim(self) -> Job | None:
@@ -54,7 +56,8 @@ class PostgresJobStore(PostgresStore, JobStore):
                           error = 'interrupted; superseded by a newer queued job'
                    WHERE status = 'grading' AND EXISTS (
                        SELECT 1 FROM jobs q WHERE q.status = 'queued'
-                       AND q.classroom = j.classroom AND q.slug = j.slug
+                       AND q.organization = j.organization AND q.classroom = j.classroom
+                       AND q.slug = j.slug
                        AND lower(q.username) = lower(j.username))""")
             cur = conn.execute("UPDATE jobs SET status = 'queued', started_at = NULL "
                                "WHERE status = 'grading'")
@@ -64,12 +67,13 @@ class PostgresJobStore(PostgresStore, JobStore):
         row = self._one("SELECT * FROM jobs WHERE id = %s", (ident,))
         return Job(**row) if row else None
 
-    def find(self, classroom: str | None = None, slug: str | None = None,
-             username: str | None = None, status: str | None = None,
+    def find(self, organization: str | None = None, classroom: str | None = None,
+             slug: str | None = None, username: str | None = None, status: str | None = None,
              limit: int = 100) -> list[Job]:
         conditions: list[str] = []
         params: list[Any] = []
-        for column, value in (("classroom", classroom), ("slug", slug), ("status", status)):
+        for column, value in (("organization", organization), ("classroom", classroom),
+                              ("slug", slug), ("status", status)):
             if value:
                 conditions.append(f"{column} = %s")
                 params.append(value)

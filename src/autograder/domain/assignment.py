@@ -10,6 +10,7 @@ from typing import Any
 @dataclass
 class Assignment:
     """An assignment graded by this service."""
+    organization: str                              # the GitHub organization of the subject
     classroom: str
     slug: str
     template: str                                  # "owner/repo": the tests come from here
@@ -26,7 +27,7 @@ class Assignment:
 
     @property
     def key(self) -> str:
-        return f"{self.classroom}/{self.slug}"
+        return f"{self.organization}/{self.classroom}/{self.slug}"
 
 
 @dataclass(frozen=True)

@@ -84,7 +84,7 @@ def sandbox_config() -> dict:
 
 @pytest.fixture
 def settings(fake_github, database_url, tmp_path, sandbox_config) -> Settings:
-    return Settings(organization=ORG, github_token="test-token", api_token=API_TOKEN,
+    return Settings(organizations={ORG: "test-token"}, api_token=API_TOKEN,
                     database_url=database_url, github_api=fake_github.url,
                     work_dir=tmp_path / "work", workers=2, save_every=3600, watch_tick=1,
                     sandbox=sandbox_config)
@@ -95,7 +95,7 @@ def env(fake_github, settings):
     """(fake GitHub, the service's container, the lab-2 assignment saved in the database)."""
     container = build_container(settings)
     migrate(container.pool)
-    assignment = container.assignments.upsert("grupo-test", "lab-2", f"{ORG}/prog-lab-2", "main",
-                                              True, True)
+    assignment = container.assignments.upsert(ORG, "grupo-test", "lab-2", f"{ORG}/prog-lab-2",
+                                              "main", True, True)
     yield fake_github, container, assignment
     container.close()

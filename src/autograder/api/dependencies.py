@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Path, Request
 
 from ..application.services import Services
 
@@ -15,3 +15,16 @@ def get_services(request: Request) -> Services:
 
 
 ServicesDep = Annotated[Services, Depends(get_services)]
+
+
+def get_organization(
+        services: ServicesDep,
+        organization: Annotated[str, Path(description="A GitHub organization this deployment "
+                                                      "serves (`GET /organizations`).",
+                                          examples=["my-subject-2026"])]) -> str:
+    """The organization of the path, as configured. `organization_not_found` if it is not one
+    this deployment serves."""
+    return services.organizations.canonical(organization)
+
+
+OrganizationDep = Annotated[str, Depends(get_organization)]

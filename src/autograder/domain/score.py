@@ -14,6 +14,7 @@ SaveStatus = Literal["new", "updated", "kept"]
 @dataclass(frozen=True)
 class PendingScore:
     id: int
+    organization: str
     classroom: str
     slug: str
     owner: str
