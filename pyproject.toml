@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,17 +12,17 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE", "LICENSES/*", "NOTICE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "fastapi[standard]>=0.115,<1",
-    "psycopg[binary,pool]>=3.2,<4",
+    "fastapi[standard]>=0.165.1,<1",
+    "psycopg[binary,pool]>=3.3.9,<4",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8",
-    "jsonschema>=4",
-    "ruff>=0.8",
-    "mypy>=1.13",
-    "import-linter>=2.1",
+    "pytest>=9.2.0",
+    "jsonschema>=4.26.0",
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    "import-linter>=2.17",
 ]
 
 [tool.setuptools.packages.find]
