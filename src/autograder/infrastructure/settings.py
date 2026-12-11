@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Service settings, read from environment variables (see `.env.example`).
+"""Service settings, read from environment variables (see `.env.example` in DIT-UPM/Autograder).
 
 Only infrastructure lives here. Which assignments are graded, their hidden tests and whether pushes
 are watched are stored in PostgreSQL and managed through the API, so that the whole state of the

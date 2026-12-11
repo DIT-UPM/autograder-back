@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "autograder"
-version = "0.2.0"
+version = "0.2.1"
 description = "Grades programming assignments in isolated containers and records the scores in Classroom 50."
 readme = "README.md"
 license = "AGPL-3.0-or-later"

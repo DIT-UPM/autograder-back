@@ -85,7 +85,7 @@ each piece lives in `src/autograder/`:
 | `tests/unit/` | Use cases with in-memory fakes of every port (`unit/fakes.py`), the engine, the Release text, the API error format. No database, no network. |
 | `tests/integration/` | The real adapters against a fake GitHub (`tests/fake_github.py`) and PostgreSQL. |
 | `tests/api/` | The whole application through HTTP, with its background workers. |
-| `tests/security/` | One test per attack on the grade (see [`docs/security.md`](docs/security.md)). Those in `docker/` need the real sandbox. |
+| `tests/security/` | One test per attack on the grade (see [`docs/security.md`](https://github.com/DIT-UPM/Autograder/blob/main/docs/security.md) in `Autograder`). Those in `docker/` need the real sandbox. |
 
 The integration and API tests need a PostgreSQL server; they wipe the database they are given on
 every test, so use a throw-away one:
