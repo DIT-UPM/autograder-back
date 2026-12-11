@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Principles of the security model whose tests are not an attack on the grade. The map from
-each principle to its tests is in docs/security.md."""
+each principle to its tests is in docs/security.md of the Autograder repository."""
 from __future__ import annotations
 
 import re

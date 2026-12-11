@@ -72,8 +72,8 @@ The contracts are in `pyproject.toml` (`[tool.importlinter]`); `lint-imports` ch
 
 The source code is public and the grade must stay trustworthy anyway. No change may weaken these,
 and each has tests (`tests/security/`, one test per attack). Details, threat model, the map from
-each invariant to its tests and residual risks: `docs/security.md` (it moves to `Autograder` in
-Phase 6).
+each invariant to its tests and residual risks: `docs/security.md` in `Autograder` (update it in
+the same release as any change to the attacks, their tests or the limits).
 
 1. What decides a score never comes from the student's repository. Tests, test helpers,
    configuration and protected files come from the template or the database.
