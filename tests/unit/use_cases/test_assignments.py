@@ -88,6 +88,16 @@ def test_sync_of_an_unknown_classroom(world):
         world.services.sync_assignments.execute("org", "nope")
 
 
+def test_sync_reports_a_platform_failure_as_such(world):
+    """GitHub down or an expired token is not a missing classroom: it stays a 502."""
+    world.platform.declare(declared("lab"))
+    world.platform.reachable = False
+    with pytest.raises(ExternalServiceError) as raised:
+        world.services.sync_assignments.execute("org", "room")
+    assert not isinstance(raised.value, ClassroomNotFound)
+    assert raised.value.status == 401
+
+
 def test_hidden_tests(world):
     world.configure()
     hidden = world.services.hidden_tests
