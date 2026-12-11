@@ -14,7 +14,7 @@ import logging
 from dataclasses import dataclass, field
 
 from ...domain.audit import AuditEntry
-from ..errors import AssignmentNotGradable, ClassroomNotFound, ExternalServiceError
+from ..errors import AssignmentNotGradable, ClassroomNotFound
 from ..ports import AssignmentStore, AuditLog, Organizations
 from .check_assignment import CheckAssignment
 
@@ -49,7 +49,9 @@ class SyncAssignments:
         for room in classrooms:
             try:
                 declared_list = platform.declared_assignments(room)
-            except (ClassroomNotFound, ExternalServiceError) as exc:
+            # Only a classroom the platform does not have; a platform failure (GitHub down, an
+            # expired token) goes up as it is, an ExternalServiceError (502).
+            except ClassroomNotFound as exc:
                 raise ClassroomNotFound(f"classroom {room} not found in {platform.name} of "
                                         f"{organization}: {exc.message}",
                                         organization=organization, classroom=room) from None
