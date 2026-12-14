@@ -25,13 +25,16 @@ students run exactly the same code with `check.py`. It must be byte-for-byte ide
 - Change it only here, never in an assignment repository.
 - Keep it self-contained: standard library only, and Python 3.9 compatible (students may have an
   older Python than the server).
-- After changing it, bump `ENGINE_VERSION`, run the tests, and copy it to the template and to every
-  assignment that is still open:
+- After changing it, bump `ENGINE_VERSION`, copy it to the test fixture and run the tests:
 
   ```bash
   cp src/autograder/student/engine.py tests/fixtures/template_graded_exercise/template/.grader/
-  cp src/autograder/student/engine.py ../<assignment>/.grader/engine.py
   ```
+
+- Once the change is in a Release, copy `engine.py` and `check.py` from it to
+  `autograder-template-graded-exercise-python` (a pull request there) and to every assignment that
+  is still open. Until the template has them, the `Template` workflow is red (see
+  [CI and releases](#ci-and-releases)).
 
 - Do not rename its public names (`load_tests`, `evaluate`, `local_runner`, `explain_difference`,
   `TestResult`…): the `check.py` of every assignment already accepted by students uses them, and
@@ -112,11 +115,12 @@ removes the mark.
 
 `tests/fixtures/` holds only example material, never real course tests or solutions:
 
-- `template_graded_exercise/`: the whole `template-graded-exercise` repository, which is also the
-  smoke-test assignment. When it changes, copy it again:
-  `git -C ../template-graded-exercise archive HEAD | tar -x -C tests/fixtures/template_graded_exercise/template`.
-  Its `.grader/engine.py` and `check.py` must stay identical to the ones in
-  `src/autograder/student/` (a unit test checks it).
+- `template_graded_exercise/`: the example assignment. `template/` is a copy of the whole
+  `autograder-template-graded-exercise-python` repository, which is also the smoke-test
+  assignment; `solution/` its reference solution; `partial/` partial solutions, with the score each
+  one must get in `expected_scores.json`. How to copy the template again when it changes, and how
+  to add a partial solution: its `README.md`. Its `.grader/engine.py` and `check.py` must stay
+  identical to the ones in `src/autograder/student/` (a unit test checks it).
 
 ## CI and releases
 
@@ -125,6 +129,14 @@ import-linter, the whole test suite with a PostgreSQL service, the sandbox image
 Classroom 50 schemas (checked out at the commit the score format was checked against), and the
 build of both images.
 A test that skips in CI fails the run: every test has what it needs there.
+
+`.github/workflows/template.yml` checks that
+[`autograder-template-graded-exercise-python`](https://github.com/DIT-UPM/autograder-template-graded-exercise-python)
+is in step with this repository: its `engine.py` and `check.py` are the ones in
+`src/autograder/student/`, and its files the ones in the test fixture. It runs on pull requests,
+on every push to `main` and every Monday, but it is not part of CI and blocks neither merging nor
+publishing: the template takes the student-side files from a Release, so after changing them the
+check stays red until the Release is out and the template updated.
 
 `.github/workflows/publish.yml` runs the CI suite and then pushes
 `ghcr.io/dit-upm/autograder-back` and `ghcr.io/dit-upm/autograder-sandbox-python`, for

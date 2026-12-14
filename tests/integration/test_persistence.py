@@ -8,7 +8,7 @@ from conftest import ORG
 HIDDEN = [
     {"name": "Hidden case 1", "type": "io",
      "run": "python exercise_01_greeting.py", "input": "Marta\n",
-     "expected": "Hola, Marta. Bienvenida a PROG.", "comparison": "included", "points": 1},
+     "expected": "Hello, Marta. Welcome to the course.", "comparison": "included", "points": 1},
     {"name": "Hidden case 2", "type": "io",
      "run": "python exercise_01_greeting.py", "input": "HIDDEN-INPUT-2\n",
      "expected": "SECRET-EXPECTED-TEXT", "comparison": "included", "points": 2},
@@ -20,7 +20,7 @@ def test_hidden_tests_count_but_are_not_shown(env):
     assignment = ctx.assignments.set_hidden_tests(ORG, "grupo-test", "lab-2", HIDDEN)
     r = ctx.services.grade_submission.execute(assignment, "ana")
     names = [t["name"] for t in r["tests"]]
-    assert names[-2:] == [t["name"] for t in HIDDEN] and r["max_points"] == 10
+    assert names[-2:] == [t["name"] for t in HIDDEN] and r["max_points"] == 12
     [release] = gh.releases["grupo-test-lab-2-ana"]
     assert "Hidden case 2" in release["body"]                    # students see it failed...
     assert "SECRET-EXPECTED-TEXT" not in release["body"]       # ...but not what was expected

@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Checks that the example assignment and template is in step with this repository:
+# - its engine.py and check.py are the ones in src/autograder/student/;
+# - its files are the ones in tests/fixtures/template_graded_exercise/template/.
+# Not part of CI on purpose: the template takes engine.py and check.py from a Release, which only
+# exists after this repository changes them, so this check is red on main between a change to the
+# student-side files and the template's update. Red here means: update the template.
+name: Template
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"    # Mondays, to notice changes made in the template
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: template-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Template in step
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the template
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: DIT-UPM/autograder-template-graded-exercise-python
+          path: template-repository
+          persist-credentials: false
+      - name: Its engine.py and check.py are the current ones
+        run: |
+          status=0
+          for pair in ".grader/engine.py:engine.py" "check.py:check.py"; do
+            copy="template-repository/${pair%%:*}" source="src/autograder/student/${pair##*:}"
+            if ! cmp -s "$copy" "$source"; then
+              echo "::error file=$source::the template's ${pair%%:*} differs from $source: copy it from the next Release"
+              status=1
+            fi
+          done
+          exit $status
+      - name: The test fixture is a copy of it
+        run: |
+          rm -rf template-repository/.git
+          if ! diff -r template-repository tests/fixtures/template_graded_exercise/template; then
+            echo "::error::tests/fixtures/template_graded_exercise/template differs from the template: copy it again (tests/fixtures/template_graded_exercise/README.md)"
+            exit 1
+          fi

@@ -110,7 +110,7 @@ class HiddenTestsIn(BaseModel):
                     "output or their own output.",
         examples=[[{"name": "Exercise 1 · hidden case 1",
                     "type": "io", "run": "python exercise_01_greeting.py",
-                    "input": "Marta\n", "expected": "Hola, Marta.",
+                    "input": "Marta\n", "expected": "Hello, Marta.",
                     "comparison": "included", "timeout": 10, "points": 1},
                    {"name": "Exercise 3 · hidden case 1", "type": "function",
                     "run": "exercise_03_temperature.py", "function": "celsius_to_fahrenheit",

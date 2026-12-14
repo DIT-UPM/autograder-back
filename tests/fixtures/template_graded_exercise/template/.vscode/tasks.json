@@ -1,9 +1,9 @@
 {
-  // Terminal → Run Task… → "Comprobar mis ejercicios"
+  // Terminal → Run Task… → "Check my exercises"
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Comprobar mis ejercicios",
+      "label": "Check my exercises",
       "type": "process",
       "command": "${command:python.interpreterPath}",
       "args": ["check.py"],

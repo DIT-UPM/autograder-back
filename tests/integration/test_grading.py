@@ -20,13 +20,13 @@ def test_full_cycle(env):
 
     r_ana = ctx.services.grade_submission.execute(assignment, "ana")
     r_luis = ctx.services.grade_submission.execute(assignment, "luis")
-    assert (r_ana["points"], r_ana["max_points"]) == (7, 7)
+    assert (r_ana["points"], r_ana["max_points"]) == (9, 9)
     assert r_luis["points"] == 0                         # his tweaked tests do not count
     assert r_ana["late"] is False
 
     # Release in the student's repository, on the graded commit, with result.json attached.
     [rel] = gh.releases["grupo-test-lab-2-ana"]
-    assert rel["tag_name"].startswith("grading/") and rel["name"].startswith("Grading: 7/7")
+    assert rel["tag_name"].startswith("grading/") and rel["name"].startswith("Grading: 9/9")
     assert "All tests passed" in rel["body"]
     result = json.loads(gh.assets[rel["id"]]["result.json"])
     assert result["schema"] == "classroom50/result/v1" and result["owner"] == "ana"
@@ -44,7 +44,7 @@ def test_full_cycle(env):
     entries = {e["owner"]: e for e in scores["assignments"]["lab-2"]["entries"]}
     assert entries["ana"]["override"] is True
     record = entries["ana"]["submissions"][0]
-    assert record["score"] == 7 and record["submission"].startswith("submit/manual-grader-")
+    assert record["score"] == 9 and record["submission"].startswith("submit/manual-grader-")
     assert "assignment" not in record and record["late"] is False
 
     if SCHEMAS:
@@ -90,11 +90,11 @@ def test_until_grades_what_was_submitted_on_time(env):
     gh.commit("grupo-test-lab-2-ana", template_files(), "2026-11-08T09:00:00Z")
     late = ctx.services.grade_submission.execute(assignment, "ana")
     on_time = ctx.services.grade_submission.execute(assignment, "ana", until="2026-11-05T22:00:00Z")
-    assert (late["points"], on_time["points"]) == (0, 7)
+    assert (late["points"], on_time["points"]) == (0, 9)
     ctx.services.save_scores.execute()
     scores = json.loads(gh.read("classroom50", "grupo-test/scores.json"))
     [entry] = scores["assignments"]["lab-2"]["entries"]
-    assert entry["submissions"][0]["score"] == 7         # the on-time one stays as the score
+    assert entry["submissions"][0]["score"] == 9         # the on-time one stays as the score
 
 
 def test_conflict_on_write_retries(env, monkeypatch):

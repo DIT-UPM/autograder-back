@@ -1,49 +1,55 @@
-# Práctica de prueba del corrector
+# Autograder example assignment
 
-Este es tu repositorio de la práctica de prueba del corrector. Tiene tres ejercicios cortos.
+> **Teachers:** this is the template every assignment graded by the
+> [DIT-UPM autograder](https://github.com/DIT-UPM/Autograder) starts from, and a small working
+> assignment to try a deployment with. Read [`.grader/TEACHERS.md`](.grader/TEACHERS.md) before
+> creating an assignment from it, and replace this note and the rest of this file with your own.
 
-## Qué hay aquí
+This is your repository for the example assignment. It has four short exercises.
 
-| Fichero | Ejercicio |
+## What is here
+
+| File | Exercise |
 |---|---|
-| `exercise_01_greeting.py` | Saludo |
-| `exercise_02_average.py` | Media de los números de `data/numbers.txt` |
-| `exercise_03_temperature.py` | Conversión de Celsius a Fahrenheit |
-| `data/numbers.txt` | Los números del ejercicio 2. No lo cambies |
-| `check.py` | Comprueba tus ejercicios antes de entregar |
+| `exercise_01_greeting.py` | Greeting |
+| `exercise_02_average.py` | Average of the numbers in `data/numbers.txt` |
+| `exercise_03_temperature.py` | Celsius to Fahrenheit |
+| `exercise_04_shopping.py` | Total price of a purchase, with a discount |
+| `data/numbers.txt` | The numbers for exercise 2. Do not change it |
+| `check.py` | Checks your exercises before you submit |
 
-Cada fichero de ejercicio empieza con un comentario que dice qué hay que hacer. Escribe tu
-programa debajo. No cambies la carpeta `.grader/`.
+Each exercise file starts with a comment that says what to do. Write your program below it. Do
+not change the `.grader/` folder.
 
-## Antes de entregar: comprueba
+## Before you submit: check
 
-En VS Code: **Terminal → Ejecutar tarea… → Comprobar mis ejercicios**. O en el terminal:
+In VS Code: **Terminal → Run Task… → Check my exercises**. Or in the terminal:
 
 ```bash
-python check.py        # todos los ejercicios
-python check.py 1      # solo el ejercicio 1
+python check.py        # every exercise
+python check.py 1      # only exercise 1
 ```
 
-`check.py` ejecuta tus programas con las mismas pruebas que el corrector y compara tu salida con
-la esperada. Si algo falla, te enseña la primera línea distinta, con los espacios marcados con `·`,
-y la columna en la que difiere.
+`check.py` runs your programs with the same tests as the grader and compares what they print or
+return with what is expected. When something fails, it shows the first line that differs, with
+spaces marked as `·`, and the column where it differs.
 
-Las pruebas del ejercicio 3 usan pytest. Si `check.py` dice que no encuentra pytest, instálalo con
+The tests of exercise 3 use pytest. If `check.py` says it cannot find pytest, install it with
 `python -m pip install pytest`.
 
-## Cómo se entrega
+## How to submit
 
-Cada vez que haces `push`, tu trabajo queda entregado. Haz un commit cada vez que termines un
-ejercicio:
+Every `push` submits your work. Make a commit each time you finish an exercise:
 
 ```bash
 git add exercise_01_greeting.py
-git commit -m "Ejercicio 1 terminado"
+git commit -m "Exercise 1 done"
 git push
 ```
 
-## Dónde ves tu corrección
+## Where to see your grade
 
-El corrector de la asignatura pasa las mismas pruebas que `check.py` a lo que has subido. Unos
-minutos después de tu `push`, en la página de tu repositorio, en **Releases**, aparece una entrada
-**Grading** con el resultado de cada prueba.
+The course grader runs the same tests as `check.py` on what you pushed, and may run more tests
+of its own. A few minutes after your `push` (or when your teacher grades the assignment), an
+entry called **Grading** appears under **Releases** on your repository's page, with the result
+of each test.

@@ -11,7 +11,8 @@ template is not bound by the AGPL. The full text is in LICENSES/MIT.txt. These f
   - src/autograder/student/engine.py   (copied into assignments as .grader/engine.py)
   - src/autograder/student/check.py    (copied into assignments as check.py)
 
-Their copies in the example assignment (tests/fixtures/template_graded_exercise/) are MIT too.
+The example assignment (tests/fixtures/template_graded_exercise/), a copy of the MIT-licensed
+autograder-template-graded-exercise-python repository with its solutions, is MIT too.
 
 Each of them carries an "SPDX-License-Identifier: MIT" header. Code under the AGPL must never
 be moved into them.
