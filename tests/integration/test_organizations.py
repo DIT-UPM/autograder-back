@@ -30,7 +30,7 @@ def two(fake_github, settings):
         "schema": "classroom50/assignments/v1",
         "assignments": [{"slug": "lab-2", "name": "Lab 2", "mode": "individual",
                          "template": {"owner": OTHER, "repo": "prog-lab-2", "branch": "main"},
-                         "no_autograder": True, "grading": {"mode": "manual", "max_points": 7},
+                         "no_autograder": True, "grading": {"mode": "manual", "max_points": 9},
                          "due": "2026-11-05T22:00:00Z"}]}))
     b.put_file("classroom50", "grupo-test/scores.json", json.dumps(
         {"schema": "classroom50/scores/v1", "assignments": {}}))
@@ -63,7 +63,7 @@ def test_both_organizations_are_graded_apart_each_with_its_own_token(two):
         data = json.loads(gh.read("classroom50", "grupo-test/scores.json"))
         [entry] = data["assignments"]["lab-2"]["entries"]
         score[org] = entry["submissions"][0]["score"]
-    assert score == {ORG: 7, OTHER: 2}
+    assert score == {ORG: 9, OTHER: 2}
     jobs = ctx.services.query_jobs.find(organization=OTHER)
     assert jobs == []                                       # graded directly, not queued
     assert len(ctx.assignments.list_all(OTHER)) == 1

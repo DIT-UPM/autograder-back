@@ -1,7 +1,8 @@
-# Carpeta del corrector
+# The grader's folder
 
-Aquí están las pruebas de la práctica (`tests.json`) y el programa que las pasa (`engine.py`).
-`check.py` las usa para que compruebes tus ejercicios en tu ordenador.
+This folder holds the assignment's tests (`tests.json`, `test_*.py`) and the program that runs
+them (`engine.py`). `check.py` uses them so that you can check your exercises on your own
+computer.
 
-No cambies nada de esta carpeta. Cuando entregas, el corrector de la asignatura usa la versión
-original de estos ficheros, no la de tu repositorio.
+Do not change anything in this folder. When you submit, the grader uses the original version of
+these files, not the one in your repository.

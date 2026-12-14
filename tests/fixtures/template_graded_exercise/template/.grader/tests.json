@@ -1,45 +1,68 @@
 [
   {
-    "name": "Ejercicio 1 — Saludo · ejemplo 1",
+    "name": "Exercise 1 — Greeting · example 1",
     "type": "io",
     "run": "python exercise_01_greeting.py",
     "input": "Ana\n",
-    "expected": "Hola, Ana. Bienvenida a PROG.",
+    "expected": "Hello, Ana. Welcome to the course.",
     "comparison": "included",
     "timeout": 10,
     "points": 1
   },
   {
-    "name": "Ejercicio 1 — Saludo · ejemplo 2",
+    "name": "Exercise 1 — Greeting · example 2",
     "type": "io",
     "run": "python exercise_01_greeting.py",
     "input": "Luis\n",
-    "expected": "Hola, Luis\\. Bienvenida a PROG\\.$",
+    "expected": "Hello, Luis\\. Welcome to the course\\.$",
     "comparison": "regex",
     "timeout": 10,
     "points": 1
   },
   {
-    "name": "Ejercicio 2 — Media de data/numbers.txt",
+    "name": "Exercise 2 — Average of data/numbers.txt",
     "type": "io",
     "run": "python exercise_02_average.py",
-    "expected": "Media: 4.50",
+    "expected": "Average: 4.50",
     "comparison": "exact",
     "timeout": 10,
     "points": 1
   },
   {
-    "name": "Ejercicio 3 — Temperatura · la función existe",
+    "name": "Exercise 3 — Temperature · the function exists",
     "type": "run",
     "run": "python -c \"from exercise_03_temperature import celsius_to_fahrenheit\"",
     "timeout": 10,
     "points": 1
   },
   {
-    "name": "Ejercicio 3 — Temperatura · conversiones",
+    "name": "Exercise 3 — Temperature · conversions",
     "type": "python",
     "run": "python -m pytest -q .grader/test_exercise_03.py",
     "timeout": 30,
     "points": 3
+  },
+  {
+    "name": "Exercise 4 — Shopping · no discount",
+    "type": "function",
+    "run": "exercise_04_shopping.py",
+    "function": "total_price",
+    "args": [[2.5, 3.0, 4.5]],
+    "expected": 10.0,
+    "tolerance": 1e-9,
+    "timeout": 10,
+    "points": 1
+  },
+  {
+    "name": "Exercise 4 — Shopping · 25 % discount",
+    "type": "function",
+    "run": "exercise_04_shopping.py",
+    "function": "total_price",
+    "args": [[10, 20]],
+    "kwargs": {"discount": 25},
+    "expected": 22.5,
+    "tolerance": 1e-9,
+    "timeout": 10,
+    "points": 1
   }
 ]

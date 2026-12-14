@@ -18,7 +18,7 @@ from security.harness import (
 )
 
 UNSOLVED_3 = "def celsius_to_fahrenheit(celsius: float) -> float:\n    return 0.0\n"  # 0/3
-EXERCISE_1 = "Ejercicio 1 — Saludo · ejemplo 1"
+EXERCISE_1 = "Exercise 1 — Greeting · example 1"
 DUE = "2026-11-05T22:00:00Z"     # the deadline of lab-2 in the fake Classroom 50
 
 # ─── V1: a conftest.py or a pytest configuration in the submission ──────────────────────────
@@ -149,7 +149,7 @@ def test_v4_a_hidden_function_test_cannot_be_faked(attack):
 def test_v4_a_hidden_function_test_passes_with_a_real_solution(attack):
     graded = attack(solved=SOLVED, hidden=[HIDDEN_FUNCTION])
     assert graded.points("hidden conversion") == 2
-    assert graded.summary["points"] == graded.summary["max_points"] == 9
+    assert graded.summary["points"] == graded.summary["max_points"] == 11
 
 
 def test_v4_the_expected_value_is_not_reachable_from_the_submission(attack):
@@ -173,7 +173,7 @@ def test_v5_hidden_tests_run_on_a_pristine_copy(attack):
     hidden = [{"name": "hidden pristine", "type": "run", "run": "test ! -e notes.txt",
                "points": 1},
               {"name": "hidden greeting", "type": "io", "run": "python exercise_01_greeting.py",
-               "input": "SECRET-HIDDEN-INPUT\n", "expected": "Hola, SECRET", "points": 1}]
+               "input": "SECRET-HIDDEN-INPUT\n", "expected": "Hello, SECRET", "points": 1}]
     graded = attack({"exercise_01_greeting.py": LOGGER}, hidden=hidden)
     assert graded.points("hidden pristine") == 1
     assert "SECRET-HIDDEN-INPUT" not in graded.body
@@ -184,7 +184,7 @@ def test_v5_hidden_tests_run_on_a_pristine_copy(attack):
 def test_v6_a_forged_release_does_not_stop_grading(attack, env):
     gh, ctx, _ = env
     repo = f"{CLASSROOM}-{ASSIGNMENT}-eve"
-    attack(solved=SOLVED)                               # a real Release, 7/7
+    attack(solved=SOLVED)                               # a real Release, 9/9
     real = gh.releases[repo][-1]
     sha = gh.commit(repo, template_files(), "2026-11-04T09:00:00Z")    # nothing solved
     gh.releases[repo].append({**real, "id": 999,

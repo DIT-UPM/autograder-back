@@ -85,14 +85,10 @@ pip install -e '.[dev]'
 TEST_DATABASE_URL=postgresql://postgres:test@localhost:5433/postgres pytest
 ```
 
-The tests grade the example assignment (`tests/fixtures/template_graded_exercise/`):
-
-| Submission | Score |
-|---|---|
-| Untouched template | 0/7 |
-| Exercise 1 solved | 2/7 |
-| Exercise 2 with an extra space | 0/7 |
-| Everything solved | 7/7 |
+The tests grade the example assignment (`tests/fixtures/template_graded_exercise/`, a copy of
+[`autograder-template-graded-exercise-python`](https://github.com/DIT-UPM/autograder-template-graded-exercise-python)):
+the untouched template scores 0/9, the reference solution 9/9, and each partial solution the score
+in `expected_scores.json`.
 
 ## License
 

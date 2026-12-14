@@ -26,7 +26,7 @@ def submission(tmp_path: Path) -> Path:
 
 def test_untouched_template_scores_0(submission):
     r = grade(submission)
-    assert (r.points, r.max_points) == (0, 7)
+    assert (r.points, r.max_points) == (0, 9)
 
 
 def test_exercise_1_solved_scores_2(submission):
@@ -36,20 +36,20 @@ def test_exercise_1_solved_scores_2(submission):
 
 def test_extra_space_fails_and_is_pointed_out(submission):
     text = (FIXTURES / "solution" / "exercise_02_average.py").read_text(encoding="utf-8")
-    assert "Media: " in text
-    text = text.replace("Media: ", "Media:  ")
+    assert "Average: " in text
+    text = text.replace("Average: ", "Average:  ")
     (submission / "exercise_02_average.py").write_text(text, encoding="utf-8")
     r = grade(submission)
     assert r.points == 0
-    [average] = [t for t in r.tests if t.name.startswith("Ejercicio 2")]
+    [average] = [t for t in r.tests if t.name.startswith("Exercise 2")]
     explanation = engine.explain_difference(average.expected, average.output)
-    assert "Media:··4.50" in explanation
-    assert "column 8" in explanation
+    assert "Average:··4.50" in explanation
+    assert "column 10" in explanation
 
 
-def test_complete_solution_scores_7(submission):
+def test_complete_solution_scores_9(submission):
     shutil.copytree(FIXTURES / "solution", submission, dirs_exist_ok=True)
-    assert grade(submission).points == 7
+    assert grade(submission).points == 9
 
 
 def _tests(tmp_path: Path, specs: list) -> list:

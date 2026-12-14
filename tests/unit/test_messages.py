@@ -27,7 +27,7 @@ def test_all_passed():
 
 def test_failures_show_visible_details_only():
     result = GradingResult([
-        outcome("visible", False, reason="differs", input="Ana\n", expected="Hola",
+        outcome("visible", False, reason="differs", input="Ana\n", expected="Hello",
                 output="Adios", difference="column 1", comparison="included"),
         outcome("hidden", False, reason="differs", input="SECRET", expected="SECRET",
                 output="SECRET")])

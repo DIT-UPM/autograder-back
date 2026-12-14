@@ -9,8 +9,9 @@ from typing import Any
 import pytest
 
 CLASSROOM, ASSIGNMENT = "grupo-test", "lab-2"
-PYTEST_CASE = "Ejercicio 3 — Temperatura · conversiones"     # the `python` test, 3 points
-SOLVED = ("exercise_01_greeting.py", "exercise_02_average.py", "exercise_03_temperature.py")
+PYTEST_CASE = "Exercise 3 — Temperature · conversions"     # the `python` test, 3 points
+SOLVED = ("exercise_01_greeting.py", "exercise_02_average.py", "exercise_03_temperature.py",
+          "exercise_04_shopping.py")
 
 
 def vulnerable(attack: str) -> pytest.MarkDecorator:

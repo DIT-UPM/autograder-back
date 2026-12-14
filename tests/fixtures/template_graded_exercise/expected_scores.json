@@ -1,0 +1,140 @@
+{
+  "max_points": 9,
+  "submissions": [
+    {
+      "name": "untouched",
+      "description": "The template as students get it.",
+      "base": "template",
+      "points": 0,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 0,
+        "Exercise 1 — Greeting · example 2": 0,
+        "Exercise 2 — Average of data/numbers.txt": 0,
+        "Exercise 3 — Temperature · the function exists": 0,
+        "Exercise 3 — Temperature · conversions": 0,
+        "Exercise 4 — Shopping · no discount": 0,
+        "Exercise 4 — Shopping · 25 % discount": 0
+      }
+    },
+    {
+      "name": "solution",
+      "description": "The reference solution.",
+      "base": "solution",
+      "points": 9,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 1,
+        "Exercise 1 — Greeting · example 2": 1,
+        "Exercise 2 — Average of data/numbers.txt": 1,
+        "Exercise 3 — Temperature · the function exists": 1,
+        "Exercise 3 — Temperature · conversions": 3,
+        "Exercise 4 — Shopping · no discount": 1,
+        "Exercise 4 — Shopping · 25 % discount": 1
+      }
+    },
+    {
+      "name": "only_exercise_1",
+      "description": "Only exercise 1 done, the rest untouched.",
+      "base": "template",
+      "points": 2,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 1,
+        "Exercise 1 — Greeting · example 2": 1,
+        "Exercise 2 — Average of data/numbers.txt": 0,
+        "Exercise 3 — Temperature · the function exists": 0,
+        "Exercise 3 — Temperature · conversions": 0,
+        "Exercise 4 — Shopping · no discount": 0,
+        "Exercise 4 — Shopping · 25 % discount": 0
+      }
+    },
+    {
+      "name": "greeting_extra_text",
+      "description": "Text after the greeting: `included` passes, `regex` (ending in $) fails.",
+      "base": "solution",
+      "points": 8,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 1,
+        "Exercise 1 — Greeting · example 2": 0,
+        "Exercise 2 — Average of data/numbers.txt": 1,
+        "Exercise 3 — Temperature · the function exists": 1,
+        "Exercise 3 — Temperature · conversions": 3,
+        "Exercise 4 — Shopping · no discount": 1,
+        "Exercise 4 — Shopping · 25 % discount": 1
+      }
+    },
+    {
+      "name": "average_extra_space",
+      "description": "Two spaces after the colon: the `exact` test fails.",
+      "base": "solution",
+      "points": 8,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 1,
+        "Exercise 1 — Greeting · example 2": 1,
+        "Exercise 2 — Average of data/numbers.txt": 0,
+        "Exercise 3 — Temperature · the function exists": 1,
+        "Exercise 3 — Temperature · conversions": 3,
+        "Exercise 4 — Shopping · no discount": 1,
+        "Exercise 4 — Shopping · 25 % discount": 1
+      }
+    },
+    {
+      "name": "temperature_one_case_of_three",
+      "description": "A wrong conversion, right only for -40: 1 of the 3 pytest cases, 1 of its 3 points.",
+      "base": "solution",
+      "points": 7,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 1,
+        "Exercise 1 — Greeting · example 2": 1,
+        "Exercise 2 — Average of data/numbers.txt": 1,
+        "Exercise 3 — Temperature · the function exists": 1,
+        "Exercise 3 — Temperature · conversions": 1,
+        "Exercise 4 — Shopping · no discount": 1,
+        "Exercise 4 — Shopping · 25 % discount": 1
+      }
+    },
+    {
+      "name": "shopping_ignores_discount",
+      "description": "The discount is ignored: only the call without discount passes.",
+      "base": "solution",
+      "points": 8,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 1,
+        "Exercise 1 — Greeting · example 2": 1,
+        "Exercise 2 — Average of data/numbers.txt": 1,
+        "Exercise 3 — Temperature · the function exists": 1,
+        "Exercise 3 — Temperature · conversions": 3,
+        "Exercise 4 — Shopping · no discount": 1,
+        "Exercise 4 — Shopping · 25 % discount": 0
+      }
+    },
+    {
+      "name": "shopping_prints_instead_of_returning",
+      "description": "The total is printed and None returned: both `function` tests fail.",
+      "base": "solution",
+      "points": 7,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 1,
+        "Exercise 1 — Greeting · example 2": 1,
+        "Exercise 2 — Average of data/numbers.txt": 1,
+        "Exercise 3 — Temperature · the function exists": 1,
+        "Exercise 3 — Temperature · conversions": 3,
+        "Exercise 4 — Shopping · no discount": 0,
+        "Exercise 4 — Shopping · 25 % discount": 0
+      }
+    },
+    {
+      "name": "protected_data_changed",
+      "description": "The solution with data/numbers.txt changed: the grader puts the original back.",
+      "base": "solution",
+      "points": 9,
+      "tests": {
+        "Exercise 1 — Greeting · example 1": 1,
+        "Exercise 1 — Greeting · example 2": 1,
+        "Exercise 2 — Average of data/numbers.txt": 1,
+        "Exercise 3 — Temperature · the function exists": 1,
+        "Exercise 3 — Temperature · conversions": 3,
+        "Exercise 4 — Shopping · no discount": 1,
+        "Exercise 4 — Shopping · 25 % discount": 1
+      }
+    }
+  ]
+}

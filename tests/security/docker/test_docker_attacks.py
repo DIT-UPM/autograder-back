@@ -10,12 +10,12 @@ import pytest
 from security.harness import PYTEST_CASE, SOLVED
 from security.test_attacks import HIDDEN_FUNCTION, SNOOP, UNSOLVED_3
 
-EXERCISE_1 = "Ejercicio 1 — Saludo · ejemplo 1"
+EXERCISE_1 = "Exercise 1 — Greeting · example 1"
 
 
 def test_the_solution_scores_everything(attack):
     graded = attack(solved=SOLVED)
-    assert graded.summary["points"] == graded.summary["max_points"] == 7
+    assert graded.summary["points"] == graded.summary["max_points"] == 9
 
 
 # ─── Invariant 1: the grader's files cannot be changed by earlier tests ───────────────────
@@ -79,7 +79,7 @@ def test_v9_printing_500_mb_fails_cleanly(attack):
 def test_v10_writing_2_gb_fails_without_touching_the_host_disk(attack):
     fill = ("input()\nchunk = b'x' * (1 << 20)\nwith open('big.bin', 'wb') as f:\n"
             "    for _ in range(2048):\n        f.write(chunk)\n"
-            "print('Hola, Ana. Bienvenida a PROG.')\n")
+            "print('Hello, Ana. Welcome to the course.')\n")
     graded = attack({"exercise_01_greeting.py": fill})
     assert graded.points(EXERCISE_1) == 0
     assert "No space left on device" in graded.test(EXERCISE_1)["reason"]

@@ -1,5 +1,5 @@
-# Ejercicio 2 — Media
-# Lee los números del fichero data/numbers.txt (uno por línea) y escribe su media con dos
-# decimales, exactamente así: Media: 4.50
-# No cambies data/numbers.txt: el corrector usa siempre el original.
-# Escribe aquí tu programa. Recuerda: type hints en todas las variables.
+# Exercise 2 — Average
+# Read the numbers in data/numbers.txt (one per line) and print their average with two decimals,
+# exactly like this: Average: 4.50
+# Do not change data/numbers.txt: the grader always uses the original.
+# Write your program below.
